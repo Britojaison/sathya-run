@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sathya Run · Jayanagar Edition</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071426;color:white;font:700 16px system-ui;display:grid;place-items:center;height:100dvh;overflow:hidden;user-select:none}
+body:before{content:"";position:fixed;inset:-30px;background:linear-gradient(#05132a66,#05132aca),url('./concepts/showroom.png') center/cover;filter:blur(13px);z-index:-1}
+main{width:min(100vw,62dvh);height:100dvh;position:relative;overflow:hidden;touch-action:none;box-shadow:0 0 70px #0008}
+canvas,section{position:absolute;inset:0;width:100%;height:100%}
+section{background:#04122ba8;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center}
+#home{background:linear-gradient(transparent 62%,#06172b 80%),url('./concepts/home.png') center top/100% 100%;justify-content:end;padding-bottom:4dvh;gap:1.5dvh}
+button{cursor:pointer;border:2px solid #fff399;background:linear-gradient(#ffed49,#ffb000);color:#69120a;border-radius:50px;padding:12px 24px;font:italic 1000 clamp(18px,3.5dvh,32px) system-ui;box-shadow:0 5px #d35804,0 9px 12px #0005;width:78%}
+small{font-size:clamp(11px,1.7dvh,15px);color:#fff;letter-spacing:.2px}
+nav{position:absolute;top:4%;left:5%;width:90%;display:flex;align-items:center;justify-content:space-between}
+nav>*{border-radius:24px;background:#07152dea;border:1px solid #ffc534;padding:9px 14px;font:800 17px system-ui;color:white;width:auto;box-shadow:0 3px 9px #0003}
+h1{font:italic 1000 40px system-ui;color:#ffda32;margin:0}
+[hidden]{display:none!important}
+</style>
+<main><canvas></canvas><nav hidden><button aria-label="Pause">Ⅱ</button><span>0 m</span><b>⚡ 0</b></nav>
+<section id="home"><button>PLAY NOW</button><small>Swipe or use arrow keys to dodge, jump and slide</small><small>JAYANAGAR • PRACTICE RUN</small></section>
+<section id="result" hidden><h1></h1><strong></strong><button></button><small>Practice scores stay on this device</small></section></main>
+<script type="module" src="/game.js"></script></html>
