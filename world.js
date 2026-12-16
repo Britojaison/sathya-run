@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(1,14,10),round=new RoundedBoxGeometry(1,1,1,2,.18)
+const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(1,14,10),round=new RoundedBoxGeometry(1,1,1,2,.18),curbGeo=new RoundedBoxGeometry(.23,.22,.982,2,.035)
 const materials=new Map()
 function part(parent,geo,color,x,y,z,w,h,d){
  if(!materials.has(color))materials.set(color,color.isMaterial?color:new T.MeshStandardMaterial({color}))
@@ -56,6 +56,56 @@ function openingBanner(headline,subline){
  const img=new Image();img.src='/assets/logo.png';img.onload=()=>draw(img)
  const mat=new T.MeshBasicMaterial({map})
  openingBanners.set(key,mat);return mat
+}
+function asphaltMaterial(){
+ const c=document.createElement('canvas');c.width=c.height=256
+ const ctx=c.getContext('2d')
+ ctx.fillStyle='#4e525e';ctx.fillRect(0,0,256,256)
+ // Subtle darker tyre wear bands & tonal patches
+ for(let i=0;i<18;i++){
+  ctx.fillStyle=i%2?'rgba(32,35,44,0.14)':'rgba(95,100,112,0.10)'
+  ctx.fillRect((i*47)%256,(i*89)%256,28+(i%20),20+(i%24))
+ }
+ // Fine aggregate stone grain
+ for(let i=0;i<2200;i++){
+  ctx.fillStyle=i%3===0?'rgba(255,255,255,0.08)':i%3===1?'rgba(18,20,26,0.16)':'rgba(120,124,132,0.10)'
+  ctx.fillRect((i*67)%256,(i*131)%256,1+(i%2),1+((i>>1)%2))
+ }
+ const map=new T.CanvasTexture(c)
+ map.colorSpace=T.SRGBColorSpace
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.repeat.set(8,40)
+ map.anisotropy=4
+ return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.016,roughness:.93})
+}
+function curbMaterial(bg,grain){
+ const c=document.createElement('canvas');c.width=c.height=128
+ const ctx=c.getContext('2d')
+ ctx.fillStyle=bg;ctx.fillRect(0,0,128,128)
+ // Faded paint patches & road grime blotches
+ for(let i=0;i<14;i++){
+  ctx.fillStyle=i%2?'rgba(45,40,32,0.18)':'rgba(255,248,225,0.14)'
+  ctx.fillRect((i*37)%116,(i*61)%116,12+(i%14),8+(i%12))
+ }
+ // Exposed concrete chips along edges and corners
+ for(let i=0;i<16;i++){
+  ctx.fillStyle=i%2?'#8c8980':'#6e6b63'
+  const ex=(i*41)%120,ey=i%3===0?(i*13)%14:i%3===1?112+(i%12):(i*73)%120
+  ctx.fillRect(ex,ey,4+(i%8),3+(i%6))
+ }
+ for(let i=0;i<520;i++){
+  ctx.fillStyle=i%3===0?'rgba(255,255,255,0.12)':i%3===1?'rgba(20,18,14,0.18)':grain
+  ctx.fillRect((i*53)%128,(i*97)%128,2+(i%3),1+(i%2))
+ }
+ // Worn edge scuffing & dark seam dirt
+ ctx.fillStyle='rgba(30,26,22,0.22)'
+ ctx.fillRect(0,0,128,7);ctx.fillRect(0,121,128,7)
+ ctx.fillRect(0,0,4,128);ctx.fillRect(124,0,4,128)
+ const map=new T.CanvasTexture(c)
+ map.colorSpace=T.SRGBColorSpace
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.anisotropy=4
+ return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.022,roughness:.9})
 }
 function footpathMaterial(){
  const c=document.createElement('canvas');c.width=c.height=256
@@ -215,13 +265,19 @@ export function street(scene){
  scene.fog=new T.FogExp2(0xffefcc,.024)
  scene.add(new T.HemisphereLight(0xfff7e8,0xc3b6af,1.65))
  const sun=new T.DirectionalLight(0xffe3ac,2.15);sun.position.set(-8,12,5);scene.add(sun)
- const g=group(scene),store=photo('store.jpg'),paver=footpathMaterial()
+ const g=group(scene),store=photo('store.jpg'),paver=footpathMaterial(),roadMat=asphaltMaterial()
+ const curbYellow=curbMaterial('#eab316','rgba(160,110,10,0.18)')
+ const curbGreen=curbMaterial('#157a3a','rgba(10,70,30,0.18)')
  const signs=['FILTER COFFEE','4TH BLOCK','JAYANAGAR','FLOWERS'].map((v,i)=>label(v,['#984233','#204370','#096047','#b2264b'][i],'white'))
- box(g,0x515562,0,-.09,-68,32,.18,160)
+ box(g,roadMat,0,-.09,-68,32,.18,160)
  for(let i=0;i<40;i++)for(const s of [-1,1])box(g,0xffefcd,s*1.2,.006,8-i*4,.079,.01,1.86)
  for(const s of [-1,1]){
   box(g,paver,s*6,.09,-68,4,.18,160)
-  for(let i=0;i<160;i++)box(g,i%2?0x25283a:0xffefd9,s*4,.109,11.5-i,.23,.22,1)
+  for(let i=0;i<160;i++){
+   const jx=((i*17+s*5)%7-3)*.003,jy=((i*23+s*3)%5-2)*.004
+   const cb=part(g,curbGeo,i%2?curbGreen:curbYellow,s*4+jx,.109+jy,11.5-i,1,1,1)
+   cb.rotation.set(((i*13)%5-2)*.006,((i*19)%5-2)*.008,((i*11)%5-2)*.012)
+  }
   for(let i=0;i<16;i++){
    const z=7-i*10,x=s*8.3,h=7+i%4
    if(s===1&&i>=1&&i<=3){
