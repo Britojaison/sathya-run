@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(1,14,10),round=new RoundedBoxGeometry(1,1,1,2,.18),curbGeo=new RoundedBoxGeometry(.23,.22,.982,2,.035)
+const cube=new T.BoxGeometry(),orb=new T.SphereGeometry(1,14,10),round=new RoundedBoxGeometry(1,1,1,2,.18),curbGeo=new RoundedBoxGeometry(.23,.22,.982,1,.035)
 const materials=new Map()
 function part(parent,geo,color,x,y,z,w,h,d){
  if(!materials.has(color))materials.set(color,color.isMaterial?color:new T.MeshStandardMaterial({color}))
@@ -76,7 +76,7 @@ function asphaltMaterial(){
  map.wrapS=map.wrapT=T.RepeatWrapping
  map.repeat.set(8,40)
  map.anisotropy=4
- return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.016,roughness:.93})
+ return new T.MeshStandardMaterial({map,roughness:.93})
 }
 function curbMaterial(bg,grain){
  const c=document.createElement('canvas');c.width=c.height=128
@@ -105,7 +105,7 @@ function curbMaterial(bg,grain){
  map.colorSpace=T.SRGBColorSpace
  map.wrapS=map.wrapT=T.RepeatWrapping
  map.anisotropy=4
- return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.022,roughness:.9})
+ return new T.MeshStandardMaterial({map,roughness:.9})
 }
 function footpathMaterial(){
  const c=document.createElement('canvas');c.width=c.height=256
@@ -131,7 +131,7 @@ function footpathMaterial(){
  map.wrapS=map.wrapT=T.RepeatWrapping
  map.repeat.set(3,120)
  map.anisotropy=4
- return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.015,roughness:.9})
+ return new T.MeshStandardMaterial({map,roughness:.9})
 }
 function jayanagarSignMaterial(blockKn,blockEn,roadKn,roadEn,pointLeft){
  const c=document.createElement('canvas');c.width=512;c.height=320
@@ -200,6 +200,83 @@ function addJayanagarSign(parent,s,z,blockKn,blockEn,roadKn,roadEn){
  }
  const faceMat=jayanagarSignMaterial(blockKn,blockEn,roadKn,roadEn,pointLeft)
  const front=new T.Mesh(faceGeo,faceMat);front.position.set(0,1.62,.02);sg.add(front)
+}
+let flagMat
+function featherFlagMaterial(){
+ if(flagMat)return flagMat
+ const c=document.createElement('canvas');c.width=128;c.height=384
+ const ctx=c.getContext('2d')
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const draw=img=>{
+  ctx.clearRect(0,0,128,384)
+  ctx.save();ctx.beginPath()
+  ctx.moveTo(10,380);ctx.lineTo(10,48);ctx.quadraticCurveTo(10,8,64,8)
+  ctx.quadraticCurveTo(118,8,118,64);ctx.lineTo(118,350);ctx.quadraticCurveTo(64,384,10,380)
+  ctx.closePath();ctx.clip()
+  ctx.fillStyle='#e51b27';ctx.fillRect(0,0,128,384)
+  ctx.fillStyle='#ffbd10';ctx.fillRect(0,0,22,384);ctx.fillRect(108,0,20,384)
+  ctx.save();ctx.beginPath();ctx.arc(64,74,34,0,Math.PI*2);ctx.clip()
+  if(img){ctx.drawImage(img,485,0,530,530,30,40,68,68)}
+  else{ctx.fillStyle='#ffea00';ctx.fillRect(30,40,68,68)}
+  ctx.restore()
+  ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.font='900 22px Arial'
+  ctx.fillText('SATHYA',64,142,84)
+  ctx.fillStyle='#ffea00';ctx.font='900 18px Arial'
+  for(const [idx,word] of ['GRAND','OPENING','•','NOW','OPEN'].entries()){
+   ctx.fillText(word,64,188+idx*34,84)
+  }
+  ctx.restore()
+  map.needsUpdate=true
+ }
+ draw(null)
+ const img=new Image();img.src='/assets/logo.png';img.onload=()=>draw(img)
+ flagMat=new T.MeshBasicMaterial({map,transparent:true,alphaTest:.4,side:T.DoubleSide})
+ return flagMat
+}
+const poleMatDark=new T.MeshStandardMaterial({color:0x1d2b24,metalness:.5,roughness:.5})
+const lampGlowMat=new T.MeshBasicMaterial({color:0xfff0b3})
+const benchWoodMat=new T.MeshStandardMaterial({color:0x8a4f28,roughness:.85})
+const benchStoneMat=new T.MeshStandardMaterial({color:0x949087,roughness:.9})
+const binGreenMat=new T.MeshStandardMaterial({color:0x1b8a3e,roughness:.5})
+const binBlueMat=new T.MeshStandardMaterial({color:0x1863b8,roughness:.5})
+function addFeatherFlag(parent,s,z){
+ const fg=group(parent,s*4.36,.18,z)
+ fg.rotation.y=-s*.2
+ const base=new T.Mesh(new T.CylinderGeometry(.16,.18,.05,8),poleMatDark);base.position.y=.025;fg.add(base)
+ const pole=new T.Mesh(new T.CylinderGeometry(.02,.025,2.7,6),poleMatDark);pole.position.y=1.35;fg.add(pole)
+ const banner=new T.Mesh(new T.PlaneGeometry(.62,1.88),featherFlagMaterial())
+ banner.position.set(-s*.32,1.78,0);fg.add(banner)
+}
+function addStreetlight(parent,s,z){
+ const lg=group(parent,s*4.48,.18,z)
+ const base=new T.Mesh(new T.CylinderGeometry(.11,.14,.35,8),poleMatDark);base.position.y=.175;lg.add(base)
+ const pole=new T.Mesh(new T.CylinderGeometry(.045,.065,5.1,8),poleMatDark);pole.position.y=2.55;lg.add(pole)
+ const arm=new T.Mesh(new T.CylinderGeometry(.032,.038,.9,6),poleMatDark)
+ arm.rotation.z=s*1.25;arm.position.set(-s*.4,5.15,0);lg.add(arm)
+ const hood=new T.Mesh(new T.BoxGeometry(.34,.08,.2),poleMatDark);hood.position.set(-s*.82,5.28,0);lg.add(hood)
+ const bulb=new T.Mesh(new T.BoxGeometry(.26,.04,.14),lampGlowMat);bulb.position.set(-s*.82,5.24,0);lg.add(bulb)
+}
+function addBench(parent,s,z){
+ const bg=group(parent,s*6.35,.18,z)
+ bg.rotation.y=-s*Math.PI/2
+ for(const lx of [-.65,.65]){
+  const leg=new T.Mesh(new T.BoxGeometry(.12,.42,.46),benchStoneMat);leg.position.set(lx,.21,0);bg.add(leg)
+  const post=new T.Mesh(new T.BoxGeometry(.08,.44,.08),benchStoneMat);post.position.set(lx,.62,-.2);bg.add(post)
+ }
+ for(const sz of [-.14,0,.14]){
+  const slat=new T.Mesh(new T.BoxGeometry(1.56,.05,.11),benchWoodMat);slat.position.set(0,.44,sz);bg.add(slat)
+ }
+ for(const by of [.62,.78]){
+  const back=new T.Mesh(new T.BoxGeometry(1.56,.10,.05),benchWoodMat);back.position.set(0,by,-.18);bg.add(back)
+ }
+}
+function addTwinBins(parent,s,z){
+ const tg=group(parent,s*4.52,.18,z)
+ const stand=new T.Mesh(new T.CylinderGeometry(.03,.03,.72,6),poleMatDark);stand.position.y=.36;tg.add(stand)
+ const bar=new T.Mesh(new T.BoxGeometry(.05,.05,.72),poleMatDark);bar.position.y=.52;tg.add(bar)
+ const binGeo=new T.CylinderGeometry(.15,.13,.52,10)
+ const gBin=new T.Mesh(binGeo,binGreenMat);gBin.position.set(0,.48,-.22);tg.add(gBin)
+ const bBin=new T.Mesh(binGeo,binBlueMat);bBin.position.set(0,.48,.22);tg.add(bBin)
 }
 const logo=photo('logo.png'),red=0xe51b27,gold=0xffbd10,navy=0x16203b,skin=0xbd6943
 export function runner(scene){
@@ -299,6 +376,14 @@ export function street(scene){
   [1,-134,'ಜಯನಗರ 4ನೇ ಬ್ಲಾಕ್','Jayanagar 4th Block','ಸತ್ಯ ಶೋರೂಂ →','Sathya Showroom']
  ]
  for(const [s,z,bk,be,rk,re] of jSigns)addJayanagarSign(g,s,z,bk,be,rk,re)
+ // Sathya Grand Opening feather flags leading up to and framing the showroom
+ for(const [s,z] of [[1,4],[1,-28],[-1,-32],[1,-74],[-1,-110]])addFeatherFlag(g,s,z)
+ // Jayanagar streetlights every ~65m (staggered on left and right)
+ for(const [s,z] of [[-1,-24],[1,-54],[-1,-89],[1,-119]])addStreetlight(g,s,z)
+ // Park benches tucked between trees
+ for(const [s,z] of [[-1,-12],[1,-52],[-1,-102],[1,-138]])addBench(g,s,z)
+ // Classic BBMP green/blue twin dustbins along the footpath
+ for(const [s,z] of [[-1,-38],[1,-78],[-1,-118]])addTwinBins(g,s,z)
  batch(g);return g
 }
 let rickshawModel

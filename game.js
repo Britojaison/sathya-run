@@ -4,7 +4,7 @@ import {runner,street,obstacle,group} from './world.js'
 import { loadTrees } from './trees.js'
 import { loadRunner } from './runner.js'
 const $=s=>document.querySelector(s),main=$('main'),home=$('#home'),nav=$('nav'),result=$('#result')
-const render=new T.WebGLRenderer({canvas:$('canvas'),antialias:true})
+const render=new T.WebGLRenderer({canvas:$('canvas'),antialias:true,powerPreference:'high-performance'})
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(57,1,.1,110)
 const road=street(scene),next=road.clone()
 const placeholder = group(scene)
@@ -14,7 +14,7 @@ const updateTrees = loadTrees(scene)
 const updateShops = loadShops(scene)
 function resize(){
  const w=main.clientWidth,h=main.clientHeight
- render.setPixelRatio(Math.min(devicePixelRatio,1.6));render.setSize(w,h)
+ render.setPixelRatio(Math.min(devicePixelRatio,1.25));render.setSize(w,h)
  cam.aspect=w/h;cam.fov=Math.max(57,2*Math.atan(.285/cam.aspect)*180/Math.PI);cam.updateProjectionMatrix()
 }
 resize();window.addEventListener('resize',resize)
@@ -78,14 +78,12 @@ main.onpointerup=e=>{
  if(Math.max(Math.abs(dx),Math.abs(dy))>23)action(Math.abs(dx)>Math.abs(dy)?dx>0?'Right':'Left':dy>0?'Down':'Up')
 }
 function tick(dt){
- const step=dt*Math.min(18,9+distance*.012)
- distance+=step;phase+=dt*Math.min(16,11.8+distance*.006)
+ const step=dt*Math.min(22,9.5+distance*.022)
+ distance+=step;phase+=dt*Math.min(19,12+distance*.012)
  road.position.z=distance%160;next.position.z=road.position.z-160
  x=T.MathUtils.damp(x,lane*2.4,15,dt)
  jump=Math.max(0,jump-dt);slide=Math.max(0,slide-dt)
  const height=jump?1.72*Math.sin(Math.PI*jump/.84):0
- pose(x,height,slide,phase,dt);shadow.position.set(x,.03,0)
- cam.position.set(x*.61,3.18,6);cam.lookAt(x*.6,1.48,-4)
  for(const c of coins){
   c.position.z+=step;c.rotation.y=.6*Math.sin(phase*.35+c.position.z*.4)
   if(c.position.z>4){c.position.z-=108;c.visible=true}
@@ -100,11 +98,15 @@ function tick(dt){
    if(t===0||t===3||(t===1&&height<.84)||(t===2&&!slide))stop(false)
   }
  })
+ return height
 }
 render.setAnimationLoop(now=>{
  if(state!=='run')return
- let dt=Math.min(.12,(now-stamp)/1000);stamp=now
- while(dt>0&&state==='run'){tick(Math.min(dt,1/60));dt-=1/60}
+ const frameDt=Math.min(.1,Math.max(1/240,(now-stamp)/1000));stamp=now
+ let dt=frameDt,height=0
+ while(dt>0&&state==='run'){height=tick(Math.min(dt,1/60));dt-=1/60}
+ pose(x,height,slide,phase,frameDt);shadow.position.set(x,.03,0)
+ cam.position.set(x*.61,3.18,6);cam.lookAt(x*.6,1.48,-4)
  updateTrees(distance)
  updateShops(distance)
  render.render(scene,cam)
