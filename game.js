@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { loadShops } from './shops.js'
-import {runner,street,obstacle,group} from './world.js'
+import {runner,street,obstacle,group,sathyaTower} from './world.js'
 import { loadTrees } from './trees.js'
 import { loadRunner } from './runner.js'
 const $=s=>document.querySelector(s),main=$('main'),home=$('#home'),nav=$('nav'),result=$('#result')
 const render=new T.WebGLRenderer({canvas:$('canvas'),antialias:true,powerPreference:'high-performance'})
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(57,1,.1,110)
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(57,1,.1,140)
 const road=street(scene),next=road.clone()
+sathyaTower(scene)
 const placeholder = group(scene)
 const pose = loadRunner(scene, placeholder, runner(placeholder))
 scene.add(next)

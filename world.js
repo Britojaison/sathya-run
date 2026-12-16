@@ -398,6 +398,38 @@ function batch(g){
   list.forEach((v,i)=>{v.updateMatrix();m.setMatrixAt(i,v.matrix);g.remove(v)});g.add(m)
  }
 }
+function landmarkBillboardMaterial(){
+ const c=document.createElement('canvas');c.width=512;c.height=256
+ const ctx=c.getContext('2d')
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const draw=img=>{
+  ctx.fillStyle='#e51b27';ctx.fillRect(0,0,512,256)
+  ctx.strokeStyle='#ffbd10';ctx.lineWidth=10;ctx.strokeRect(5,5,502,246)
+  if(img){
+   ctx.fillStyle='#ffffff';ctx.fillRect(24,20,464,166)
+   ctx.drawImage(img,0,0,img.width,img.height,110,24,292,158)
+  }else{
+   ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.font='900 82px Arial'
+   ctx.fillText('SATHYA',256,130)
+  }
+  ctx.fillStyle='#16203b';ctx.fillRect(24,192,464,46)
+  ctx.fillStyle='#ffea00';ctx.textAlign='center';ctx.font='900 24px Arial'
+  ctx.fillText('JAYANAGAR • GRAND OPENING',256,223,440)
+  map.needsUpdate=true
+ }
+ draw(null)
+ const img=new Image();img.src='/assets/logo.png';img.onload=()=>draw(img)
+ return new T.MeshBasicMaterial({map,fog:false})
+}
+export function sathyaTower(scene){
+ const tw=group(scene,0,0,-54)
+ // Elevated 3D Sathya Landmark Billboard framed cleanly below the tree canopy and well above the bus
+ const frame=new T.Mesh(new T.BoxGeometry(8.1,3.0,.36),new T.MeshBasicMaterial({color:0xb8141e,fog:false}))
+ frame.position.set(0,6.0,-.2);tw.add(frame)
+ const face=new T.Mesh(new T.PlaneGeometry(7.7,2.75),landmarkBillboardMaterial())
+ face.position.set(0,6.0,0);tw.add(face)
+ return tw
+}
 export function street(scene){
  const sky = document.createElement('canvas')
  sky.width = 2
