@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { loadShops } from './shops.js'
 import {runner,street,obstacle,group} from './world.js'
 import { loadTrees } from './trees.js'
 import { loadRunner } from './runner.js'
@@ -10,6 +11,7 @@ const placeholder = group(scene)
 const pose = loadRunner(scene, placeholder, runner(placeholder))
 scene.add(next)
 const updateTrees = loadTrees(scene)
+const updateShops = loadShops(scene)
 function resize(){
  const w=main.clientWidth,h=main.clientHeight
  render.setPixelRatio(Math.min(devicePixelRatio,1.6));render.setSize(w,h)
@@ -19,14 +21,26 @@ resize();window.addEventListener('resize',resize)
 const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x161325,transparent:true,opacity:.42}))
 shadow.rotation.x=-Math.PI/2;shadow.scale.set(.48,.68,1);scene.add(shadow)
 const token=group(scene)
-const disc=new T.Mesh(new T.CylinderGeometry(.27,.27,.082,24),new T.MeshStandardMaterial({color:0xffae00,emissive:0xda6500}))
+const disc=new T.Mesh(new T.CylinderGeometry(.29,.29,.082,32),new T.MeshStandardMaterial({color:0xe51b27,emissive:0x7a0c12,roughness:.35,metalness:.25}))
 disc.rotation.x=Math.PI/2;token.add(disc)
-const bolt=new T.Shape()
-bolt.moveTo(.04,.21);for(const [x,y] of [[-.13,-.03],[-.02,-.03],[-.06,-.21],[.14,.05],[.04,.05]])bolt.lineTo(x,y)
-const flash=new T.Mesh(new T.ShapeGeometry(bolt),new T.MeshBasicMaterial({color:0xfff9ae}))
-flash.position.z=.045;token.add(flash);scene.remove(token)
+const coinCanvas=document.createElement('canvas');coinCanvas.width=coinCanvas.height=256
+const coinCtx=coinCanvas.getContext('2d')
+coinCtx.fillStyle='#ffea00';coinCtx.beginPath();coinCtx.arc(128,128,126,0,Math.PI*2);coinCtx.fill()
+const coinMap=new T.CanvasTexture(coinCanvas);coinMap.colorSpace=T.SRGBColorSpace
+const coinImg=new Image();coinImg.src='/assets/logo.png'
+coinImg.onload=()=>{
+ coinCtx.clearRect(0,0,256,256);coinCtx.save();coinCtx.beginPath();coinCtx.arc(128,128,126,0,Math.PI*2);coinCtx.clip()
+ coinCtx.drawImage(coinImg,485,0,530,530,0,0,256,256);coinCtx.restore();coinMap.needsUpdate=true
+}
+const faceMat=new T.MeshBasicMaterial({map:coinMap})
+for(const s of [1,-1]){
+ const face=new T.Mesh(new T.CircleGeometry(.285,32),faceMat)
+ face.position.z=s*.043;if(s<0)face.rotation.y=Math.PI;token.add(face)
+}
+scene.remove(token)
 const coins=Array.from({length:36},()=>{const c=token.clone();scene.add(c);return c})
-const blocks=Array.from({length:9},(_,i)=>obstacle(scene,i%3))
+const blockTypes=[3,1,2,0,1,2,3,1,2]
+const blocks=blockTypes.map(type=>obstacle(scene,type))
 let state='home',distance,x,lane,jump,slide,count,phase,stamp=0
 function reset(){
  distance=x=lane=jump=slide=count=phase=0
@@ -41,7 +55,7 @@ function stop(paused){
  let best=0
  try{best=Number(localStorage.sathyaBest||0);if(!paused)localStorage.sathyaBest=best=Math.max(best,score)}catch{}
  $('h1').textContent=paused?'Paused':score+' points'
- $('strong').textContent=Math.floor(distance)+' m  •  '+count+' bolts'+(paused?'':'  •  Best '+best)
+ $('strong').textContent=Math.floor(distance)+' m  •  '+count+' coins'+(paused?'':'  •  Best '+best)
  $('#result button').textContent=paused?'RESUME':'PLAY AGAIN'
 }
 $('#home button').onclick=reset
@@ -77,12 +91,13 @@ function tick(dt){
   if(c.position.z>4){c.position.z-=108;c.visible=true}
   if(c.visible&&Math.abs(c.position.z)<.65&&Math.abs(x-c.position.x)<.78&&height<1.06){count++;c.visible=false}
  }
- $('nav span').textContent=Math.floor(distance)+' m';$('nav b').textContent='⚡ '+count
+ $('nav span').textContent=Math.floor(distance)+' m';$('nav b').textContent='🪙 '+count
  blocks.forEach((b,i)=>{
   b.position.z+=step
   if(b.position.z>6){b.position.z-=171;b.position.x=2.4*(Math.floor(Math.random()*3)-1)}
-  if(Math.abs(b.position.z)<(i%3===0?1.38:.37)&&Math.abs(x-b.position.x)<1.23){
-   if(i%3===0||(i%3===1&&height<.84)||(i%3===2&&!slide))stop(false)
+  const t=blockTypes[i]
+  if(Math.abs(b.position.z)<(t===3?4.2:t===0?1.38:.37)&&Math.abs(x-b.position.x)<1.23){
+   if(t===0||t===3||(t===1&&height<.84)||(t===2&&!slide))stop(false)
   }
  })
 }
@@ -91,5 +106,6 @@ render.setAnimationLoop(now=>{
  let dt=Math.min(.12,(now-stamp)/1000);stamp=now
  while(dt>0&&state==='run'){tick(Math.min(dt,1/60));dt-=1/60}
  updateTrees(distance)
+ updateShops(distance)
  render.render(scene,cam)
 })

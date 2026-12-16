@@ -100,15 +100,6 @@ export function street(scene){
      const facade=part(g,new T.PlaneGeometry(),store,8,7.1,z,30,19.25,1);facade.rotation.y=-Math.PI/2
      box(g,red,7.7,4.38,z,.72,.16,25)
     }
-   }else{
-    box(g,[0xffd995,0xf4b89d,0xfdf2db,0x94c0bf][i%4],x+s*2,h/2,z,5,h,9.97)
-    for(let j=-1;j<=1;j++){
-     box(g,0x32546a,x-s*.54,1.64,z+j*3,.12,2.95,2.85)
-     box(g,0x457188,x-s*.54,5.7,z+j*3,.12,1.9,2.37)
-     box(g,0xfff0d3,x-s*.7,4.68,z+j*3,.5,.15,2.6)
-    }
-    const sign=part(g,new T.PlaneGeometry(),signs[(i+s+1)%4],s*7.69,3.91,z,6.5,1.34,1);sign.rotation.y=-s*Math.PI/2
-    for(let j=0;j<14;j++)box(g,j%2?0xfff0d2:0xe45128,s*6.92,3.02,z-4.55+j*.7,1.95,.17,.7).rotation.z=s*.24
    }
    if(i%3===0){
     box(g,0x965535,s*5.9,.64,z-3,1.15,.86,2.55)
@@ -143,6 +134,24 @@ function loadRickshaw() {
   })
   return rickshawModel
 }
+let busModel
+function loadBus() {
+  if (busModel) return busModel
+  busModel = new GLTFLoader().loadAsync('/assets/shops/bus.glb').then(({ scene: bus }) => {
+    // Rotate so the rear (+X in Blender) faces +Z toward the player/camera.
+    bus.rotation.y = -Math.PI / 2
+    const bounds = new T.Box3().setFromObject(bus)
+    const size = bounds.getSize(new T.Vector3())
+    const center = bounds.getCenter(new T.Vector3())
+    bus.position.set(-center.x, -bounds.min.y, -center.z)
+    const root = new T.Group()
+    root.add(bus)
+    // Match real BMTC bus proportions inside a 2.4m road lane: 2.25m wide, 3.05m tall, 8.2m long.
+    root.scale.set(2.25 / size.x, 3.05 / size.y, 8.2 / size.z)
+    return root
+  })
+  return busModel
+}
 export function obstacle(scene,type){
  const g=group(scene)
  if(type===0){
@@ -158,6 +167,15 @@ export function obstacle(scene,type){
     g.clear()
     g.add(model.clone())
   }).catch(error => console.warn('Auto-rickshaw model unavailable', error))
+ }else if(type===3){
+  soft(g,0x164a94,0,.6,0,2.2,1.2,8.2)
+  soft(g,0xf2f3ef,0,2.1,0,2.2,1.8,8.2)
+  soft(g,0x1e252b,0,2.2,4.11,1.85,.75,.05)
+  box(g,gold,0,.42,4.12,.62,.24,.04)
+  loadBus().then(model => {
+    g.clear()
+    g.add(model.clone())
+  }).catch(error => console.warn('Bus model unavailable', error))
  }else{
   const h=type===1?.63:1.72
   for(const s of [-1,1])box(g,0xd55326,s*.94,h/2,0,.103,h,.17)
