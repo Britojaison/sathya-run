@@ -23,6 +23,134 @@ function photo(name){
  const map=new T.TextureLoader().load('/assets/'+name);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  return new T.MeshBasicMaterial({map,transparent:true})
 }
+const openingBanners=new Map()
+function openingBanner(headline,subline){
+ const key=headline+'|'+subline
+ if(openingBanners.has(key))return openingBanners.get(key)
+ const c=document.createElement('canvas');c.width=512;c.height=128
+ const ctx=c.getContext('2d')
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const draw=img=>{
+  ctx.fillStyle='#e51b27';ctx.fillRect(0,0,512,128)
+  ctx.strokeStyle='#ffbd10';ctx.lineWidth=6;ctx.strokeRect(3,3,506,122)
+  // Diagonal hazard stripes on left & right ends
+  ctx.save();ctx.beginPath();ctx.rect(6,6,54,116);ctx.rect(452,6,54,116);ctx.clip()
+  ctx.fillStyle='#ffbd10'
+  for(let x=-40;x<560;x+=28){
+   ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+14,0);ctx.lineTo(x-16,128);ctx.lineTo(x-30,128);ctx.closePath();ctx.fill()
+  }
+  ctx.restore()
+  // Sathya circular S emblem
+  ctx.save();ctx.beginPath();ctx.arc(102,64,38,0,Math.PI*2);ctx.clip()
+  if(img){ctx.drawImage(img,485,0,530,530,64,26,76,76)}
+  else{ctx.fillStyle='#ffea00';ctx.fillRect(64,26,76,76)}
+  ctx.restore()
+  ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(102,64,38,0,Math.PI*2);ctx.stroke()
+  // Store opening text
+  ctx.textAlign='center'
+  ctx.fillStyle='#ffea00';ctx.font='900 22px Arial';ctx.fillText(subline,294,44,290)
+  ctx.fillStyle='#ffffff';ctx.font='900 44px Arial';ctx.fillText(headline,294,94,290)
+  map.needsUpdate=true
+ }
+ draw(null)
+ const img=new Image();img.src='/assets/logo.png';img.onload=()=>draw(img)
+ const mat=new T.MeshBasicMaterial({map})
+ openingBanners.set(key,mat);return mat
+}
+function footpathMaterial(){
+ const c=document.createElement('canvas');c.width=c.height=256
+ const ctx=c.getContext('2d')
+ ctx.fillStyle='#9b836f';ctx.fillRect(0,0,256,256)
+ const shades=['#cbb29d','#c2a892','#d4bca8','#b99e88']
+ const rows=4,cols=4,w=256/cols,h=256/rows
+ for(let r=0;r<rows;r++){
+  const off=(r%2)*(w/2)
+  for(let col=-1;col<=cols;col++){
+   ctx.fillStyle=shades[(r*3+col+4)%shades.length]
+   ctx.fillRect(col*w+off+2,r*h+2,w-4,h-4)
+   ctx.fillStyle='rgba(255,248,236,0.16)'
+   ctx.fillRect(col*w+off+2,r*h+2,w-4,3)
+  }
+ }
+ for(let i=0;i<700;i++){
+  ctx.fillStyle=i%2?'rgba(255,255,255,0.06)':'rgba(40,28,18,0.06)'
+  ctx.fillRect((i*73)%256,(i*137)%256,2,2)
+ }
+ const map=new T.CanvasTexture(c)
+ map.colorSpace=T.SRGBColorSpace
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.repeat.set(3,120)
+ map.anisotropy=4
+ return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.015,roughness:.9})
+}
+function jayanagarSignMaterial(blockKn,blockEn,roadKn,roadEn,pointLeft){
+ const c=document.createElement('canvas');c.width=512;c.height=320
+ const ctx=c.getContext('2d')
+ // BBMP royal blue background
+ ctx.fillStyle='#0648a8';ctx.fillRect(0,0,512,320)
+ // Double white border following the arrow/pentagon silhouette
+ const tipX=pointLeft?14:498,neckX=pointLeft?96:416,backX=pointLeft?498:14
+ const trace=inset=>{
+  const t=pointLeft?tipX+inset:tipX-inset
+  const n=pointLeft?neckX+inset*.4:neckX-inset*.4
+  const b=pointLeft?backX-inset:backX+inset
+  ctx.beginPath()
+  ctx.moveTo(t,160);ctx.lineTo(n,14+inset);ctx.lineTo(b,14+inset)
+  ctx.lineTo(b,306-inset);ctx.lineTo(n,306-inset);ctx.closePath()
+ }
+ ctx.strokeStyle='#ffffff';ctx.lineWidth=6;trace(0);ctx.stroke()
+ ctx.lineWidth=2.5;trace(10);ctx.stroke()
+ // Bold white directional chevron on the pointed end
+ ctx.strokeStyle='#ffffff';ctx.lineWidth=14;ctx.lineCap='round';ctx.lineJoin='round'
+ ctx.beginPath()
+ if(pointLeft){ctx.moveTo(106,82);ctx.lineTo(44,160);ctx.lineTo(106,238)}
+ else{ctx.moveTo(406,82);ctx.lineTo(468,160);ctx.lineTo(406,238)}
+ ctx.stroke()
+ // Small white Vidhana Soudha / BBMP crest box at top center
+ const cx=pointLeft?295:217
+ ctx.fillStyle='#ffffff';ctx.fillRect(cx-18,30,36,28)
+ ctx.fillStyle='#0648a8';ctx.fillRect(cx-13,38,26,15)
+ ctx.fillStyle='#ffffff';ctx.fillRect(cx-6,33,12,6)
+ // Bilingual Kannada + English text
+ ctx.textAlign='center';ctx.fillStyle='#ffffff'
+ ctx.font='700 26px "Noto Sans Kannada",sans-serif';ctx.fillText(blockKn,cx,105,275)
+ ctx.font='800 26px Arial,sans-serif';ctx.fillText(blockEn,cx,142,275)
+ ctx.fillRect(cx-125,156,250,2)
+ ctx.font='700 25px "Noto Sans Kannada",sans-serif';ctx.fillText(roadKn,cx,198,275)
+ ctx.font='800 25px Arial,sans-serif';ctx.fillText(roadEn,cx,235,275)
+ // Bottom BBMP strip
+ ctx.fillStyle='rgba(255,255,255,0.92)';ctx.fillRect(pointLeft?108:32,262,372,26)
+ ctx.fillStyle='#0648a8';ctx.font='900 15px Arial,sans-serif';ctx.fillText('BBMP • JAYANAGAR',cx,280,350)
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ return new T.MeshBasicMaterial({map})
+}
+function addJayanagarSign(parent,s,z,blockKn,blockEn,roadKn,roadEn){
+ const pointLeft=s<0
+ const sg=group(parent,s*4.25,.18,z)
+ sg.rotation.y=-s*.28
+ const postGeo=new T.CylinderGeometry(.032,.032,1.24,8)
+ const postMat=new T.MeshStandardMaterial({color:0x9aa2aa,metalness:.55,roughness:.45})
+ for(const px of [-.24,.24]){
+  const post=new T.Mesh(postGeo,postMat)
+  post.position.set(px,.62,-.04);sg.add(post)
+ }
+ // Arrow-shaped board using Shape + ExtrudeGeometry
+ const tipX=pointLeft?-.74:.74,neckX=pointLeft?-.48:.48,backX=pointLeft?.68:-.68
+ const shape=new T.Shape()
+ shape.moveTo(tipX,0);shape.lineTo(neckX,.44);shape.lineTo(backX,.44)
+ shape.lineTo(backX,-.44);shape.lineTo(neckX,-.44);shape.closePath()
+ const boardGeo=new T.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:false})
+ const board=new T.Mesh(boardGeo,new T.MeshStandardMaterial({color:0xd8dfe8,metalness:.3,roughness:.5}))
+ board.position.set(0,1.62,-.018);sg.add(board)
+ // Front & back textured faces mapped to [0..1] UVs matching the arrow silhouette
+ const faceGeo=new T.ShapeGeometry(shape)
+ const pos=faceGeo.attributes.position,uv=faceGeo.attributes.uv
+ for(let i=0;i<pos.count;i++){
+  uv.setXY(i,(pos.getX(i)+.74)/1.48,(pos.getY(i)+.44)/.88)
+ }
+ const faceMat=jayanagarSignMaterial(blockKn,blockEn,roadKn,roadEn,pointLeft)
+ const front=new T.Mesh(faceGeo,faceMat);front.position.set(0,1.62,.02);sg.add(front)
+}
 const logo=photo('logo.png'),red=0xe51b27,gold=0xffbd10,navy=0x16203b,skin=0xbd6943
 export function runner(scene){
  const root=group(scene),body=group(root,0,.94),limbs=[]
@@ -61,6 +189,7 @@ export function runner(scene){
 function batch(g){
  const batches=new Map()
  for(const m of [...g.children]){
+  if(!m.isMesh)continue
   const key=m.material.uuid+m.geometry.uuid
   if(!batches.has(key))batches.set(key,[])
   batches.get(key).push(m)
@@ -86,12 +215,12 @@ export function street(scene){
  scene.fog=new T.FogExp2(0xffefcc,.024)
  scene.add(new T.HemisphereLight(0xfff7e8,0xc3b6af,1.65))
  const sun=new T.DirectionalLight(0xffe3ac,2.15);sun.position.set(-8,12,5);scene.add(sun)
- const g=group(scene),store=photo('store.jpg')
+ const g=group(scene),store=photo('store.jpg'),paver=footpathMaterial()
  const signs=['FILTER COFFEE','4TH BLOCK','JAYANAGAR','FLOWERS'].map((v,i)=>label(v,['#984233','#204370','#096047','#b2264b'][i],'white'))
  box(g,0x515562,0,-.09,-68,32,.18,160)
  for(let i=0;i<40;i++)for(const s of [-1,1])box(g,0xffefcd,s*1.2,.006,8-i*4,.079,.01,1.86)
  for(const s of [-1,1]){
-  box(g,0xc2a995,s*6,.09,-68,4,.18,160)
+  box(g,paver,s*6,.09,-68,4,.18,160)
   for(let i=0;i<160;i++)box(g,i%2?0x25283a:0xffefd9,s*4,.109,11.5-i,.23,.22,1)
   for(let i=0;i<16;i++){
    const z=7-i*10,x=s*8.3,h=7+i%4
@@ -107,6 +236,13 @@ export function street(scene){
    }
   }
  }
+ const jSigns=[
+  [-1,-18,'ಜಯನಗರ 2ನೇ ಬ್ಲಾಕ್','Jayanagar 2nd Block','14ನೇ ಅಡ್ಡ ರಸ್ತೆ','14th Cross Road'],
+  [1,-56,'ಜಯನಗರ 4ನೇ ಬ್ಲಾಕ್','Jayanagar 4th Block','11ನೇ ಮುಖ್ಯ ರಸ್ತೆ','11th Main Road'],
+  [-1,-96,'ಜಯನಗರ 3ನೇ ಬ್ಲಾಕ್','Jayanagar 3rd Block','9ನೇ ಮುಖ್ಯ ರಸ್ತೆ','9th Main Road'],
+  [1,-134,'ಜಯನಗರ 4ನೇ ಬ್ಲಾಕ್','Jayanagar 4th Block','ಸತ್ಯ ಶೋರೂಂ →','Sathya Showroom']
+ ]
+ for(const [s,z,bk,be,rk,re] of jSigns)addJayanagarSign(g,s,z,bk,be,rk,re)
  batch(g);return g
 }
 let rickshawModel
@@ -178,9 +314,14 @@ export function obstacle(scene,type){
   }).catch(error => console.warn('Bus model unavailable', error))
  }else{
   const h=type===1?.63:1.72
-  for(const s of [-1,1])box(g,0xd55326,s*.94,h/2,0,.103,h,.17)
-  box(g,gold,0,h,0,2.1,.42,.2)
-  for(let i=-2;i<=2;i++)box(g,navy,i*.39,h,.105,.19,.44,.02).rotation.z=-.46
+  for(const s of [-1,1]){
+   box(g,red,s*.94,h/2,0,.11,h,.18)
+   box(g,gold,s*.94,.04,0,.22,.08,.28)
+   box(g,gold,s*.94,h+.23,0,.15,.06,.22)
+  }
+  box(g,gold,0,h,0,2.1,.44,.2)
+  const banner=openingBanner(type===1?'GRAND OPENING':'NOW OPEN!','SATHYA • JAYANAGAR')
+  part(g,new T.PlaneGeometry(),banner,0,h,.105,2.04,.40,1)
  }
  return g
 }
