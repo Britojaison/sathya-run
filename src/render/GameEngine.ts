@@ -13,6 +13,7 @@ import { group, obstacle, runner, sathyaTower, street } from '../world/world'
 import { loadRunner } from '../world/runner'
 import { loadTrees } from '../world/trees'
 import { loadShops } from '../world/shops'
+import { sound } from '../audio/sound'
 
 export interface HudSnapshot {
   distance: number
@@ -138,15 +139,18 @@ export class GameEngine {
       this.stamp = now
       let dt = frameDt
       let height = 0
+      let collected = 0
       while (dt > 0 && this.phase === 'run') {
         const res = stepSim(this.sim, Math.min(dt, 1 / 60))
         height = res.height
+        collected += res.collected
         dt -= 1 / 60
         if (res.crashed) {
           this.stop(false)
           break
         }
       }
+      if (collected > 0) sound.playCoin()
       this.syncScene(height, frameDt, pose, shadow, updateTrees, updateShops)
       this.renderer.render(this.scene, this.cam)
     })
@@ -201,12 +205,14 @@ export class GameEngine {
   resume(): void {
     this.phase = 'run'
     this.stamp = performance.now()
+    sound.unlockAndPlayBgm()
     this.callbacks.onPhaseChange('run', this.snapshot(false))
   }
 
   stop(paused: boolean): void {
     if (this.phase !== 'run') return
     this.phase = paused ? 'pause' : 'over'
+    sound.pauseBgm()
     this.callbacks.onPhaseChange(this.phase, this.snapshot(!paused))
   }
 
@@ -244,5 +250,6 @@ export class GameEngine {
     window.removeEventListener('resize', this.resizeHandler)
     this.renderer.setAnimationLoop(null)
     this.renderer.dispose()
+    sound.dispose()
   }
 }

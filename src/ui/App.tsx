@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GameEngine, type HudSnapshot } from '../render/GameEngine'
 import type { GameAction, GamePhase } from '../sim/engine'
+import { sound } from '../audio/sound'
 
 const VALID_ACTIONS = new Set<string>(['Left', 'Right', 'Up', 'Down', 'Escape'])
 
@@ -11,6 +12,7 @@ export function App() {
   const pointerStartRef = useRef<[number, number] | null>(null)
 
   const [phase, setPhase] = useState<GamePhase>('home')
+  const [muted, setMuted] = useState(() => sound.isMuted())
   const [hud, setHud] = useState({ distance: 0, coins: 0 })
   const [result, setResult] = useState<HudSnapshot>({
     distance: 0,
@@ -89,6 +91,12 @@ export function App() {
         </button>
         <span>{hud.distance} m</span>
         <b>🪙 {hud.coins}</b>
+        <button
+          aria-label={muted ? 'Unmute' : 'Mute'}
+          onClick={() => setMuted(sound.toggleMute(phase === 'run'))}
+        >
+          {muted ? '🔇' : '🔊'}
+        </button>
       </nav>
 
       <section id="home" hidden={phase !== 'home'}>

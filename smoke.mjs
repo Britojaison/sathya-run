@@ -14,6 +14,6 @@ try{
  console.log(await p.locator('#result').innerText())
  await p.getByText('PLAY AGAIN').click()
  for(const key of ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'])await p.keyboard.press(key)
- await p.locator('nav button').click()
+ await p.getByLabel('Pause').click()
  console.log(await p.locator('#result').innerText())
 }finally{await b.close()}

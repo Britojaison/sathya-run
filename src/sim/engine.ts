@@ -133,7 +133,7 @@ export function stepSim(
   sim: SimState,
   dt: number,
   rng: () => number = Math.random
-): { height: number; crashed: boolean } {
+): { height: number; crashed: boolean; collected: number } {
   const step = dt * Math.min(22, 9.5 + sim.distance * 0.022)
   sim.distance += step
   sim.phase += dt * Math.min(19, 12 + sim.distance * 0.012)
@@ -142,6 +142,7 @@ export function stepSim(
   sim.slide = Math.max(0, sim.slide - dt)
   const height = getJumpHeight(sim.jump)
 
+  let collected = 0
   for (const c of sim.coins) {
     c.z += step
     if (c.z > 4) {
@@ -155,6 +156,7 @@ export function stepSim(
       height < 1.06
     ) {
       sim.count++
+      collected++
       c.visible = false
     }
   }
@@ -177,5 +179,5 @@ export function stepSim(
     }
   }
 
-  return { height, crashed }
+  return { height, crashed, collected }
 }
