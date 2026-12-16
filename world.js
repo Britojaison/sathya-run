@@ -278,6 +278,77 @@ function addTwinBins(parent,s,z){
  const gBin=new T.Mesh(binGeo,binGreenMat);gBin.position.set(0,.48,-.22);tg.add(gBin)
  const bBin=new T.Mesh(binGeo,binBlueMat);bBin.position.set(0,.48,.22);tg.add(bBin)
 }
+const cartWoodMat=new T.MeshStandardMaterial({color:0x8a5229,roughness:.85})
+const cartDarkMat=new T.MeshStandardMaterial({color:0x4a2c16,roughness:.9})
+const cartCrateMat=new T.MeshStandardMaterial({color:0xb8844c,roughness:.88})
+const wheelTyreMat=new T.MeshStandardMaterial({color:0x22252b,roughness:.9})
+const fruitMats=[
+ new T.MeshStandardMaterial({color:0xffb81c,roughness:.5}),
+ new T.MeshStandardMaterial({color:0xe85a1b,roughness:.55}),
+ new T.MeshStandardMaterial({color:0x2d8a3e,roughness:.6}),
+ new T.MeshStandardMaterial({color:0xd92638,roughness:.5})
+]
+let cartAwningMat
+function awningMaterial(){
+ if(cartAwningMat)return cartAwningMat
+ const c=document.createElement('canvas');c.width=128;c.height=64
+ const ctx=c.getContext('2d')
+ for(let i=0;i<8;i++){
+  ctx.fillStyle=i%2?'#fdf2db':'#d94e28'
+  ctx.fillRect(i*16,0,16,64)
+ }
+ ctx.fillStyle='rgba(0,0,0,0.12)';ctx.fillRect(0,56,128,8)
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ cartAwningMat=new T.MeshStandardMaterial({map,roughness:.85,side:T.DoubleSide})
+ return cartAwningMat
+}
+function addVendorCart(parent,s,z,variant){
+ const cg=group(parent,s*5.9,.18,z)
+ // Cart deck & side rails
+ const bed=new T.Mesh(new T.BoxGeometry(1.18,.14,2.45),cartWoodMat);bed.position.y=.68;cg.add(bed)
+ for(const rx of [-.56,.56]){
+  const rail=new T.Mesh(new T.BoxGeometry(.05,.14,2.45),cartDarkMat);rail.position.set(rx,.80,0);cg.add(rail)
+ }
+ for(const rz of [-1.2,1.2]){
+  const end=new T.Mesh(new T.BoxGeometry(1.18,.14,.05),cartDarkMat);end.position.set(0,.80,rz);cg.add(end)
+ }
+ // Handlebar at back
+ const handle=new T.Mesh(new T.CylinderGeometry(.022,.022,1.0,6),cartDarkMat)
+ handle.rotation.x=Math.PI/2;handle.position.set(0,.78,1.38);cg.add(handle)
+ // Wheels (2 large side wheels + front/back support legs)
+ const wheelGeo=new T.CylinderGeometry(.32,.32,.07,12)
+ for(const wz of [-.68,.68]){
+  const w=new T.Mesh(wheelGeo,wheelTyreMat)
+  w.rotation.z=Math.PI/2;w.position.set(-s*.62,.32,wz);cg.add(w)
+  const leg=new T.Mesh(new T.BoxGeometry(.07,.62,.07),cartDarkMat)
+  leg.position.set(s*.50,.31,wz);cg.add(leg)
+ }
+ // 4 corner posts + striped fabric canopy
+ const postGeo=new T.CylinderGeometry(.026,.026,1.32,6)
+ for(const px of [-.54,.54])for(const pz of [-1.14,1.14]){
+  const p=new T.Mesh(postGeo,cartDarkMat);p.position.set(px,1.40,pz);cg.add(p)
+ }
+ const roof=new T.Mesh(new T.BoxGeometry(1.36,.04,2.62),awningMaterial())
+ roof.position.set(-s*.04,2.08,0);roof.rotation.z=s*.14;cg.add(roof)
+ // 3 wooden crates with realistic sized fruit/coconut clusters
+ const crateGeo=new T.BoxGeometry(.92,.14,.68)
+ const fruitGeo=new T.SphereGeometry(.095,8,6)
+ for(let cIdx=0;cIdx<3;cIdx++){
+  const cz=-.76+cIdx*.76
+  const crate=new T.Mesh(crateGeo,cartCrateMat);crate.position.set(0,.82,cz);cg.add(crate)
+  const fMat=fruitMats[(cIdx+variant)%fruitMats.length]
+  for(let r=0;r<2;r++)for(let col=0;col<3;col++){
+   const f=new T.Mesh(fruitGeo,fMat)
+   f.position.set((col-1)*.24,.91,(r-.5)*.22+cz)
+   f.scale.set(1.05,.9,1.05);cg.add(f)
+  }
+  // Top layer pyramid
+  for(let col=0;col<2;col++){
+   const f=new T.Mesh(fruitGeo,fMat)
+   f.position.set((col-.5)*.22,1.02,cz);cg.add(f)
+  }
+ }
+}
 const logo=photo('logo.png'),red=0xe51b27,gold=0xffbd10,navy=0x16203b,skin=0xbd6943
 export function runner(scene){
  const root=group(scene),body=group(root,0,.94),limbs=[]
@@ -364,8 +435,7 @@ export function street(scene){
     }
    }
    if(i%3===0){
-    box(g,0x965535,s*5.9,.64,z-3,1.15,.86,2.55)
-    for(let k=0;k<15;k++)oval(g,[0xffbf16,0xf66610,0xff4171][k%3],s*(5.4+.33*(k%3)),1.13,z-4+Math.floor(k/3)*.49,.24,.24,.27)
+    addVendorCart(g,s,z-3,i)
    }
   }
  }
