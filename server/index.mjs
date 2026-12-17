@@ -57,6 +57,11 @@ const hash = value => createHash('sha256').update(value).digest('hex')
 const token = () => randomBytes(24).toString('hex')
 const cutoff = Date.parse(process.env.CAMPAIGN_END || '2026-12-23T12:00:00+05:30')
 if (!Number.isFinite(cutoff)) throw new Error('Invalid CAMPAIGN_END')
+const formatName = raw =>
+  String(raw || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, ch => ch.toUpperCase())
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }) }
 function standings(player) {
   const rows = db.prepare(`SELECT p.id, p.name, r.score, COALESCE(r.coins,0) coins, r.finished achieved
@@ -87,23 +92,26 @@ createServer(async (req,res) => {
     const cookie=req.headers.cookie?.match(/(?:^|; )sathya_session=([a-f0-9]+)/)?.[1]
     const session=cookie && db.prepare('SELECT player FROM sessions WHERE token=? AND expires>?').get(hash(cookie),Date.now())
     const player=session?.player
-    if(path==='/api/me' && req.method==='GET') return send(200,{ player:player?db.prepare('SELECT id,name FROM players WHERE id=?').get(player):null })
+    if(path==='/api/me' && req.method==='GET') {
+      const row = player ? db.prepare('SELECT id,name,phone FROM players WHERE id=?').get(player) : null
+      return send(200,{ player: row ? { id: row.id, name: row.name, last4: row.phone.slice(-4) } : null })
+    }
     if(path==='/api/leaderboard' && req.method==='GET') return send(200,standings(player))
     if(path==='/api/auth/register' && req.method==='POST') {
       const phone=String(body.phone||'').replace(/\D/g,'').replace(/^(?:91|0)(?=\d{10}$)/,'')
-      const name=String(body.name||'').trim()
+      const name=formatName(body.name)
       if(!/^[6-9]\d{9}$/.test(phone)||/^(\d)\1{9}$/.test(phone)||name.length<2||name.length>40) fail('Enter your name and a valid 10-digit Indian mobile number')
       const now=Date.now(), key=req.socket.remoteAddress||'unknown'
       const limit=db.prepare('SELECT * FROM limits WHERE key=?').get(key)
       if(limit?.expires>now && limit.count>=20) fail('Too many requests. Try again later',429)
       db.prepare('INSERT OR REPLACE INTO limits VALUES (?,?,?)').run(key,limit?.expires>now?limit.count+1:1,limit?.expires>now?limit.expires:now+3600000)
       let p=db.prepare('SELECT * FROM players WHERE phone=?').get(phone)
-      if(!p) { p={id:token(),name}; db.prepare('INSERT INTO players VALUES (?,?,?)').run(p.id,phone,p.name) }
+      if(!p) { p={id:token(),name,phone}; db.prepare('INSERT INTO players VALUES (?,?,?)').run(p.id,phone,p.name) }
       else if(p.name!==name) { db.prepare('UPDATE players SET name=? WHERE id=?').run(name,p.id); p.name=name }
       const secret=token()
       db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(hash(secret),p.id,now+7*86400000)
       res.setHeader('Set-Cookie',`sathya_session=${secret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${production?'; Secure':''}`)
-      return send(200,{player:{id:p.id,name:p.name}})
+      return send(200,{player:{id:p.id,name:p.name,last4:phone.slice(-4)}})
     }
     if(path==='/api/auth/firebase' && req.method==='POST') {
       const name=String(body.name||'').trim()

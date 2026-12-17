@@ -256,7 +256,7 @@ export class GameEngine {
   resume(): void {
     this.phase = 'run'
     this.stamp = performance.now()
-    sound.pauseBgm()
+    sound.unlockAndPlayBgm()
     this.callbacks.onPhaseChange('run', this.snapshot(false))
   }
 

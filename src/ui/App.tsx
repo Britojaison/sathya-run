@@ -7,7 +7,7 @@ import { api } from './api'
 const VALID_ACTIONS = new Set<string>(['Left', 'Right', 'Up', 'Down', 'Escape'])
 
 export function App() {
-  const [player, setPlayer] = useState<{name:string}|null>(null)
+  const [player, setPlayer] = useState<{name:string;last4?:string}|null>(null)
   const [name,setName] = useState('')
   const [phone,setPhone] = useState('')
   const [message,setMessage] = useState('')
@@ -152,7 +152,7 @@ export function App() {
         <b>🪙 {hud.coins}</b>
         <button
           aria-label={muted ? 'Unmute' : 'Mute'}
-          onClick={() => setMuted(sound.toggleMute(false))}
+          onClick={() => setMuted(sound.toggleMute(true))}
         >
           {muted ? '🔇' : '🔊'}
         </button>
@@ -170,7 +170,7 @@ export function App() {
           <input aria-label="Mobile number" placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel" maxLength={13} value={phone} onChange={e=>setPhone(e.target.value.replace(/[^\d+\s-]/g,''))}/>
           <button disabled={busy} onClick={register}>ENTER TO PLAY</button>
         </div>}
-        {player && <><small>Hello, {player.name}</small><button disabled={busy} onClick={start}>PLAY NOW</button></>}
+        {player && <><small>Hello, {player.name}{player.last4 ? ` (••${player.last4})` : ''}</small><button disabled={busy} onClick={start}>PLAY NOW</button></>}
         <small role="status">{message}</small>
         <div className="home-actions">
           <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>

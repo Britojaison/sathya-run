@@ -15,7 +15,7 @@ class SoundManager {
     if (!this.bgm) {
       this.bgm = new Audio('/assets/audio/bgm.mp3')
       this.bgm.loop = true
-      this.bgm.volume = 0.38
+      this.bgm.volume = 0.1
       this.bgm.preload = 'auto'
     }
     return this.bgm
