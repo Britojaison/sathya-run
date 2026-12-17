@@ -2,13 +2,16 @@ import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { randomInt, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { createSim, applySimAction, stepSim, computeScore } from '../src/sim/engine.ts'
 import { seededRandom } from '../src/sim/random.ts'
 
 const production = process.env.NODE_ENV === 'production'
-if (production) throw new Error('Production launch requires a reviewed SMS adapter and campaign configuration. Local foundation only.')
-mkdirSync('server/data', { recursive: true })
-const db = new DatabaseSync(process.env.DATABASE_PATH || 'server/data/game.sqlite')
+// Production infrastructure may start, but authentication and ranked play stay
+// unavailable until the real authentication provider is implemented.
+const databasePath = process.env.DATABASE_PATH || 'server/data/game.sqlite'
+mkdirSync(dirname(databasePath), { recursive: true })
+const db = new DatabaseSync(databasePath)
 db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, phone TEXT UNIQUE, name TEXT);
 CREATE TABLE IF NOT EXISTS challenges (phone TEXT PRIMARY KEY, name TEXT, hash TEXT, expires INTEGER, attempts INTEGER, sent INTEGER);
@@ -32,6 +35,12 @@ function standings(player) {
 createServer(async (req,res) => {
   const send = (status, data) => { res.writeHead(status, {'Content-Type':'application/json','Cache-Control':'no-store'}); res.end(JSON.stringify(data)) }
   try {
+    const requestPath = new URL(req.url,'http://localhost').pathname
+    if (req.method === 'GET' && requestPath === '/api/health') {
+      db.prepare('SELECT 1').get()
+      return send(200,{status:'ok',competition:production?'maintenance':'development'})
+    }
+    if (production) return send(503,{error:'Competition registration is not open yet'})
     if (!['GET','POST'].includes(req.method)) fail('Method not allowed',405)
     if (req.method==='POST' && req.headers['content-type']?.split(';')[0]!=='application/json') fail('JSON required',415)
     let raw=''
@@ -106,4 +115,4 @@ createServer(async (req,res) => {
     }
     fail('Not found',404)
   } catch(error) { if(!error.status) console.error(error); send(error.status||500,{error:error.status?error.message:'Server error'}) }
-}).listen(Number(process.env.PORT||3001),'127.0.0.1',()=>console.log('Competition API http://127.0.0.1:3001 (development only)'))
+}).listen(Number(process.env.PORT||3001),production?'0.0.0.0':'127.0.0.1',()=>console.log(`Competition API started (${production?'maintenance':'development'})`))

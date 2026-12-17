@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+.env*
+server/data
+public
+concepts
+assets-source

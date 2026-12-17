@@ -13,7 +13,7 @@ class SoundManager {
 
   private ensureBgm(): HTMLAudioElement {
     if (!this.bgm) {
-      this.bgm = new Audio('/assets/audio/bgm.wav')
+      this.bgm = new Audio('/assets/audio/bgm.mp3')
       this.bgm.loop = true
       this.bgm.volume = 0.38
       this.bgm.preload = 'auto'

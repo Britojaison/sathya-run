@@ -18,7 +18,7 @@ body:before {
   content: "";
   position: fixed;
   inset: -30px;
-  background: linear-gradient(#05132a66, #05132aca), url('/concepts/showroom.png') center/cover;
+  background: linear-gradient(#05132a66, #05132aca), url('/concepts/showroom.webp') center/cover;
   filter: blur(13px);
   z-index: -1;
 }
@@ -51,7 +51,7 @@ section {
 }
 
 #home {
-  background: linear-gradient(transparent 62%, #06172b 80%), url('/concepts/home.png') center top/100% 100%;
+  background: linear-gradient(transparent 62%, #06172b 80%), url('/concepts/home.webp') center top/100% 100%;
   justify-content: end;
   padding-bottom: 4dvh;
   gap: 1.5dvh;
