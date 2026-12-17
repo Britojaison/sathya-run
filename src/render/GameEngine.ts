@@ -9,11 +9,12 @@ import {
   type GamePhase,
   type SimState,
 } from '../sim/engine'
-import { group, obstacle, runner, sathyaTower, street } from '../world/world'
+import { group, obstacle, runner, street } from '../world/world'
 import { loadRunner } from '../world/runner'
 import { loadTrees } from '../world/trees'
 import { loadShops } from '../world/shops'
 import { sound } from '../audio/sound'
+import { seededRandom } from '../sim/random'
 
 export interface HudSnapshot {
   distance: number
@@ -28,6 +29,11 @@ export interface GameCallbacks {
 }
 
 export class GameEngine {
+  private tick = 0
+  private accumulator = 0
+  private rng = seededRandom(1)
+  private inputs: {tick:number; action:GameAction}[] = []
+  replay() { return { ticks: this.tick, inputs: this.inputs } }
   private renderer: T.WebGLRenderer
   private scene: T.Scene
   private cam: T.PerspectiveCamera
@@ -56,7 +62,6 @@ export class GameEngine {
     this.road = street(this.scene)
     this.next = this.road.clone()
     this.scene.add(this.next)
-    sathyaTower(this.scene)
 
     const placeholder = group(this.scene)
     const pose = loadRunner(this.scene, placeholder, runner(placeholder))
@@ -137,14 +142,15 @@ export class GameEngine {
       if (this.phase !== 'run') return
       const frameDt = Math.min(0.1, Math.max(1 / 240, (now - this.stamp) / 1000))
       this.stamp = now
-      let dt = frameDt
+      this.accumulator += frameDt
       let height = 0
       let collected = 0
-      while (dt > 0 && this.phase === 'run') {
-        const res = stepSim(this.sim, Math.min(dt, 1 / 60))
+      while (this.accumulator >= 1/60 && this.phase === 'run') {
+        const res = stepSim(this.sim, 1 / 60, this.rng)
+        this.tick++
         height = res.height
         collected += res.collected
-        dt -= 1 / 60
+        this.accumulator -= 1 / 60
         if (res.crashed) {
           this.stop(false)
           break
@@ -195,7 +201,11 @@ export class GameEngine {
     updateShops(this.sim.distance)
   }
 
-  startNewRun(): void {
+  startNewRun(seed = 1): void {
+    this.tick = 0
+    this.accumulator = 0
+    this.inputs = []
+    this.rng = seededRandom(seed)
     resetSim(this.sim)
     this.lastHudDist = -1
     this.lastHudCoins = -1
@@ -205,14 +215,14 @@ export class GameEngine {
   resume(): void {
     this.phase = 'run'
     this.stamp = performance.now()
-    sound.unlockAndPlayBgm()
+    sound.pauseBgm()
     this.callbacks.onPhaseChange('run', this.snapshot(false))
   }
 
   stop(paused: boolean): void {
     if (this.phase !== 'run') return
     this.phase = paused ? 'pause' : 'over'
-    sound.pauseBgm()
+    sound.unlockAndPlayBgm()
     this.callbacks.onPhaseChange(this.phase, this.snapshot(!paused))
   }
 
@@ -222,6 +232,7 @@ export class GameEngine {
       this.stop(true)
       return
     }
+    this.inputs.push({tick:this.tick,action:act})
     applySimAction(this.sim, act)
   }
 

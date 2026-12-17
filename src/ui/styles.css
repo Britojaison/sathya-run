@@ -105,3 +105,11 @@ h1 {
 [hidden] {
   display: none !important;
 }
+.login { width: 90%; display: grid; gap: 10px; justify-items: center; }
+.login input { width: 90%; padding: 12px; border-radius: 10px; border: 1px solid #ffd234; font: 16px system-ui; }
+.login button, #home > button { font-size: 18px; padding: 10px; }
+.leaderboard { background: #071426; z-index: 5; padding: 20px; overflow: auto; touch-action: pan-y; }
+.leaderboard ol { padding: 0; list-style: none; overflow: auto; width: 100%; }
+.leaderboard li { padding: 12px; border-bottom: 1px solid #ffffff30; }
+button:disabled { opacity: .5; }
+.menu-sound { position: absolute; top: 16px; right: 16px; z-index: 6; width: auto; padding: 8px 12px; font-size: 20px; }

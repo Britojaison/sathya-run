@@ -35,7 +35,7 @@ class SoundManager {
 
   unlockAndPlayBgm(): void {
     this.ensureCtx()
-    if (this.muted) return
+    if (this.muted || document.hidden) return
     const bgm = this.ensureBgm()
     void bgm.play().catch(() => {
       // Autoplay may still be blocked if called outside a user gesture
@@ -73,7 +73,7 @@ class SoundManager {
     return this.muted
   }
 
-  toggleMute(isRunning: boolean): boolean {
+  toggleMute(playMusic: boolean): boolean {
     this.muted = !this.muted
     try {
       localStorage.sathyaMuted = this.muted ? '1' : '0'
@@ -82,7 +82,7 @@ class SoundManager {
     }
     if (this.muted) {
       this.pauseBgm()
-    } else if (isRunning) {
+    } else if (playMusic) {
       this.unlockAndPlayBgm()
     }
     return this.muted

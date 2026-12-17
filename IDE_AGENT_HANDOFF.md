@@ -328,6 +328,6 @@ Temporary working folders include /private/tmp/sathya-cull, /private/tmp/sathya-
 
 Blender 4.5 LTS is installed at /Applications/Blender.app/Contents/MacOS/Blender on the original Mac. BlenderKit/Blendkit was installed for that profile. Blender is an asset preparation tool and is not required to run the exported web game.
 
-## Suggested prompt for the receiving IDE agent
+## Suggested prompt for the receiving Iremove thee sathya billboardDE agent
 
 Read IDE_AGENT_HANDOFF.md and inspect the current project before editing. Continue Sathya Run, a premium mobile browser runner for the Sathya Jayanagar store. The user is currently prioritizing assets and visual quality. Preserve the playable flow, supplied brand assets and varied trees. Verify each replacement in the real game camera, handle materials and LOD transforms explicitly, and report measured results. Recover the missing shop and bus textures where available, otherwise identify the specific missing files. Keep production authentication, verified scoring and the January 3 competition roadmap in view. Implement the next user-requested milestone and distinguish completed behavior from proposals.
