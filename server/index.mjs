@@ -1,14 +1,48 @@
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import { randomInt, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
+import { randomInt, randomBytes, createHash, createVerify, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createSim, applySimAction, stepSim, computeScore } from '../src/sim/engine.ts'
 import { seededRandom } from '../src/sim/random.ts'
 
 const production = process.env.NODE_ENV === 'production'
-// Production infrastructure may start, but authentication and ranked play stay
-// unavailable until the real authentication provider is implemented.
+const firebaseProjectId = process.env.FIREBASE_PROJECT_ID || ''
+
+let cachedCerts = {}
+let certsExpiresAt = 0
+async function getFirebaseCerts() {
+  if (Date.now() < certsExpiresAt && Object.keys(cachedCerts).length) return cachedCerts
+  const res = await fetch(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+  )
+  if (!res.ok) throw new Error('Unable to fetch Firebase public keys')
+  const maxAge = Number(res.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1] || 3600)
+  cachedCerts = await res.json()
+  certsExpiresAt = Date.now() + maxAge * 1000
+  return cachedCerts
+}
+
+async function verifyFirebaseIdToken(idToken) {
+  if (!firebaseProjectId) fail('Firebase auth is not configured', 503)
+  const parts = String(idToken || '').split('.')
+  if (parts.length !== 3) fail('Invalid Firebase token', 401)
+  const [headerB64, payloadB64, sigB64] = parts
+  const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'))
+  const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'))
+  if (header.alg !== 'RS256' || !header.kid) fail('Invalid token header', 401)
+  const certs = await getFirebaseCerts()
+  const pem = certs[header.kid]
+  if (!pem) fail('Unknown signing key', 401)
+  const verifier = createVerify('RSA-SHA256')
+  verifier.update(`${headerB64}.${payloadB64}`)
+  if (!verifier.verify(pem, Buffer.from(sigB64, 'base64url'))) fail('Invalid token signature', 401)
+  const nowSec = Math.floor(Date.now() / 1000)
+  if (payload.aud !== firebaseProjectId) fail('Invalid token audience', 401)
+  if (payload.iss !== `https://securetoken.google.com/${firebaseProjectId}`) fail('Invalid token issuer', 401)
+  if (!payload.sub || payload.exp <= nowSec || payload.iat > nowSec + 300) fail('Token expired', 401)
+  return payload
+}
 const databasePath = process.env.DATABASE_PATH || 'server/data/game.sqlite'
 mkdirSync(dirname(databasePath), { recursive: true })
 const db = new DatabaseSync(databasePath)
@@ -38,9 +72,10 @@ createServer(async (req,res) => {
     const requestPath = new URL(req.url,'http://localhost').pathname
     if (req.method === 'GET' && requestPath === '/api/health') {
       db.prepare('SELECT 1').get()
-      return send(200,{status:'ok',competition:production?'maintenance':'development'})
+      const mode = production ? (firebaseProjectId ? 'open' : 'maintenance') : 'development'
+      return send(200, { status: 'ok', competition: mode, firebase: Boolean(firebaseProjectId) })
     }
-    if (production) return send(503,{error:'Competition registration is not open yet'})
+    if (production && !firebaseProjectId) return send(503,{error:'Competition registration is not open yet'})
     if (!['GET','POST'].includes(req.method)) fail('Method not allowed',405)
     if (req.method==='POST' && req.headers['content-type']?.split(';')[0]!=='application/json') fail('JSON required',415)
     let raw=''
@@ -52,7 +87,20 @@ createServer(async (req,res) => {
     const player=session?.player
     if(path==='/api/me' && req.method==='GET') return send(200,{ player:player?db.prepare('SELECT id,name FROM players WHERE id=?').get(player):null })
     if(path==='/api/leaderboard' && req.method==='GET') return send(200,standings(player))
-    if(path==='/api/auth/request' && req.method==='POST') {
+    if(path==='/api/auth/firebase' && req.method==='POST') {
+      const name=String(body.name||'').trim()
+      if(name.length<2||name.length>40) fail('Enter your name (2-40 characters)')
+      const payload=await verifyFirebaseIdToken(body.idToken)
+      const phone=String(payload.phone_number||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')
+      if(!/^[6-9]\d{9}$/.test(phone)) fail('A valid Indian mobile number is required')
+      let p=db.prepare('SELECT * FROM players WHERE phone=?').get(phone)
+      if(!p) { p={id:token(),name}; db.prepare('INSERT INTO players VALUES (?,?,?)').run(p.id,phone,p.name) }
+      const secret=token()
+      db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(hash(secret),p.id,Date.now()+7*86400000)
+      res.setHeader('Set-Cookie',`sathya_session=${secret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${production?'; Secure':''}`)
+      return send(200,{player:{id:p.id,name:p.name}})
+    }
+    if(!production && path==='/api/auth/request' && req.method==='POST') {
       const phone=String(body.phone||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')
       const name=String(body.name||'').trim()
       if(!/^[6-9]\d{9}$/.test(phone)||name.length<2||name.length>40) fail('Enter your name and a valid Indian mobile number')
@@ -66,7 +114,7 @@ createServer(async (req,res) => {
       db.prepare('INSERT OR REPLACE INTO challenges VALUES (?,?,?,?,?,?)').run(phone,name,hash(code),now+300000,0,now)
       return send(200,{developmentCode:code,message:'Local development code. SMS is not connected.'})
     }
-    if(path==='/api/auth/verify' && req.method==='POST') {
+    if(!production && path==='/api/auth/verify' && req.method==='POST') {
       const phone=String(body.phone||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')
       const c=db.prepare('SELECT * FROM challenges WHERE phone=?').get(phone)
       if(!c||c.expires<Date.now()||c.attempts>=5) fail('Code expired or too many attempts. Request a new code')
