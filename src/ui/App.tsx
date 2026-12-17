@@ -28,6 +28,12 @@ export function App() {
       setMessage(`Verified score ${data.score} · Your rank #${data.me.rank}`)
     } catch(e) { setMessage((e as Error).message + ' — use Retry submission.'); }
   }
+  const startPractice = () => {
+    runId.current = null
+    pending.current = null
+    setMessage('')
+    engineRef.current?.startNewRun()
+  }
   const start = async () => {
     setBusy(true); setMessage('')
     try {
@@ -154,7 +160,7 @@ export function App() {
           <button disabled={busy} onClick={authenticate}>{sent?'VERIFY OTP':'SEND OTP'}</button>
           {sent && <button disabled={busy} onClick={()=>{setSent(false);setCode('')}}>CHANGE / RESEND</button>}
         </div>}
-        {player && <><small>Hello, {player.name}</small><button disabled={busy} onClick={start}>PLAY NOW</button></>}
+        {player ? <><small>Hello, {player.name}</small><button disabled={busy} onClick={start}>PLAY NOW</button></> : <button onClick={startPractice}>PRACTICE RUN</button>}
         <small role="status">{message}</small>
         <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>
         <small>Swipe or use arrow keys to dodge, jump and slide</small>
@@ -169,7 +175,7 @@ export function App() {
         </strong>
         <button
           onClick={() =>
-            paused ? engineRef.current?.resume() : void start()
+            paused ? engineRef.current?.resume() : runId.current ? void start() : startPractice()
           }
         >
           {paused ? 'RESUME' : 'PLAY AGAIN'}
