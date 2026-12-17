@@ -69,6 +69,27 @@ class SoundManager {
     })
   }
 
+  playBoost(): void {
+    if (this.muted) return
+    const ctx = this.ensureCtx()
+    if (!ctx) return
+    const now = ctx.currentTime
+    ;[523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      const t = now + idx * 0.06
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(freq, t)
+      gain.gain.setValueAtTime(0.001, t)
+      gain.gain.exponentialRampToValueAtTime(0.18, t + 0.015)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.25)
+    })
+  }
+
   isMuted(): boolean {
     return this.muted
   }

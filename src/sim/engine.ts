@@ -16,16 +16,13 @@ export const OBSTACLE_RULES: Record<ObstacleKind, ObstacleRule> = {
   slide: { kind: 'slide', hitZ: 0.37, slideClears: true },
 }
 
+// 5 waves x 3 lanes = 15 pooled blocks. Each wave activates 1..3 lanes depending on distance.
 export const BLOCK_LAYOUT: ObstacleKind[] = [
-  'bus',
-  'jump',
-  'slide',
-  'rickshaw',
-  'jump',
-  'slide',
-  'bus',
-  'jump',
-  'slide',
+  'bus', 'jump', 'slide',
+  'rickshaw', 'jump', 'slide',
+  'bus', 'jump', 'slide',
+  'rickshaw', 'jump', 'slide',
+  'bus', 'jump', 'slide',
 ]
 
 export const LANE_WIDTH = 2.4
@@ -33,8 +30,14 @@ export const JUMP_DURATION = 0.84
 export const JUMP_PEAK = 1.72
 export const SLIDE_DURATION = 0.78
 
-const INITIAL_BLOCK_LANES = [0, 0, -1, 1, -1, 0, 1, 0, -1]
 const INITIAL_COIN_LANES = [0, -1, 1, 0, -1, 1]
+const INITIAL_WAVE_ACTIVE: [number, number][] = [
+  [0, 0],     // Wave 0: bus in center
+  [0, 1],     // Wave 1: jump in center
+  [-1, 2],    // Wave 2: slide on left
+  [1, 0],     // Wave 3: rickshaw on right
+  [-1, 1],    // Wave 4: jump on left
+]
 
 export interface CoinState {
   x: number
@@ -46,6 +49,7 @@ export interface BlockState {
   kind: ObstacleKind
   x: number
   z: number
+  visible: boolean
 }
 
 export interface SimState {
@@ -54,10 +58,12 @@ export interface SimState {
   lane: number
   jump: number
   slide: number
+  boost: number
   count: number
   phase: number
   coins: CoinState[]
   blocks: BlockState[]
+  phone: CoinState
 }
 
 function damp(a: number, b: number, lambda: number, dt: number): number {
@@ -75,6 +81,7 @@ export function createSim(): SimState {
     lane: 0,
     jump: 0,
     slide: 0,
+    boost: 0,
     count: 0,
     phase: 0,
     coins: Array.from({ length: 36 }, (_, i) => ({
@@ -82,11 +89,22 @@ export function createSim(): SimState {
       z: -5 - i * 3,
       visible: true,
     })),
-    blocks: BLOCK_LAYOUT.map((kind, i) => ({
-      kind,
-      x: INITIAL_BLOCK_LANES[i] * LANE_WIDTH,
-      z: -36 - 19 * i,
-    })),
+    blocks: BLOCK_LAYOUT.map((kind, i) => {
+      const wave = Math.floor(i / 3)
+      const slot = i % 3
+      const [lane, activeSlot] = INITIAL_WAVE_ACTIVE[wave]
+      return {
+        kind,
+        x: lane * LANE_WIDTH,
+        z: -36 - 22 * wave,
+        visible: slot === activeSlot,
+      }
+    }),
+    phone: {
+      x: LANE_WIDTH,
+      z: -280,
+      visible: true,
+    },
   }
   return sim
 }
@@ -97,17 +115,25 @@ export function resetSim(sim: SimState): void {
   sim.lane = 0
   sim.jump = 0
   sim.slide = 0
+  sim.boost = 0
   sim.count = 0
   sim.phase = 0
   sim.blocks.forEach((b, i) => {
-    b.x = INITIAL_BLOCK_LANES[i] * LANE_WIDTH
-    b.z = -36 - 19 * i
+    const wave = Math.floor(i / 3)
+    const slot = i % 3
+    const [lane, activeSlot] = INITIAL_WAVE_ACTIVE[wave]
+    b.x = lane * LANE_WIDTH
+    b.z = -36 - 22 * wave
+    b.visible = slot === activeSlot
   })
   sim.coins.forEach((c, i) => {
     c.visible = true
     c.x = INITIAL_COIN_LANES[Math.floor(i / 6)] * LANE_WIDTH
     c.z = -5 - i * 3
   })
+  sim.phone.x = LANE_WIDTH
+  sim.phone.z = -280
+  sim.phone.visible = true
 }
 
 export function applySimAction(sim: SimState, action: GameAction): void {
@@ -129,17 +155,68 @@ export function computeScore(distance: number, count: number): number {
   return Math.floor(distance) + count * 10
 }
 
+function spawnWave(
+  sim: SimState,
+  wave: number,
+  nextZ: number,
+  rng: () => number
+): void {
+  // Shuffle the 3 lanes deterministically
+  const lanes = [-1, 0, 1]
+  for (let i = 2; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const tmp = lanes[i]
+    lanes[i] = lanes[j]
+    lanes[j] = tmp
+  }
+
+  // Difficulty scales with distance: more multi-lane blocks & forced jump/slide waves
+  const roll = rng()
+  let activeCount = 1
+  if (sim.distance > 300) {
+    activeCount = roll < 0.35 ? 3 : roll < 0.9 ? 2 : 1
+  } else if (sim.distance > 90) {
+    activeCount = roll < 0.15 ? 3 : roll < 0.7 ? 2 : 1
+  } else if (sim.distance > 30) {
+    activeCount = roll < 0.45 ? 2 : 1
+  }
+
+  // Guarantee at least one passable lane: slot 0 can be bus/rickshaw, slots 1 & 2 are jump/slide.
+  const base = wave * 3
+  const pickMask = [false, false, false]
+  if (activeCount === 1) {
+    pickMask[Math.floor(rng() * 3)] = true
+  } else if (activeCount === 2) {
+    // 2 obstacles: leave 1 lane completely open
+    const skip = Math.floor(rng() * 3)
+    for (let s = 0; s < 3; s++) pickMask[s] = s !== skip
+  } else {
+    // 3 obstacles: 1 vehicle + jump + slide (always solvable by jumping or sliding!)
+    pickMask[0] = pickMask[1] = pickMask[2] = true
+  }
+
+  for (let s = 0; s < 3; s++) {
+    const b = sim.blocks[base + s]
+    b.x = lanes[s] * LANE_WIDTH
+    b.z = nextZ
+    b.visible = pickMask[s]
+  }
+}
+
 export function stepSim(
   sim: SimState,
   dt: number,
   rng: () => number = Math.random
-): { height: number; crashed: boolean; collected: number } {
-  const step = dt * Math.min(22, 9.5 + sim.distance * 0.022)
+): { height: number; crashed: boolean; collected: number; gotBoost: boolean } {
+  const baseSpeed = Math.min(26, 10 + sim.distance * 0.028)
+  const boostMult = sim.boost > 0 ? 1.45 : 1
+  const step = dt * baseSpeed * boostMult
   sim.distance += step
-  sim.phase += dt * Math.min(19, 12 + sim.distance * 0.012)
+  sim.phase += dt * Math.min(21, 12.5 + sim.distance * 0.014) * (sim.boost > 0 ? 1.25 : 1)
   sim.x = damp(sim.x, sim.lane * LANE_WIDTH, 15, dt)
   sim.jump = Math.max(0, sim.jump - dt)
   sim.slide = Math.max(0, sim.slide - dt)
+  sim.boost = Math.max(0, sim.boost - dt)
   const height = getJumpHeight(sim.jump)
 
   let collected = 0
@@ -161,23 +238,52 @@ export function stepSim(
     }
   }
 
+  let gotBoost = false
+  sim.phone.z += step
+  if (sim.phone.z > 6) {
+    sim.phone.z -= 420 + Math.floor(rng() * 200)
+    sim.phone.x = LANE_WIDTH * (Math.floor(rng() * 3) - 1)
+    sim.phone.visible = true
+  }
+  if (
+    sim.phone.visible &&
+    Math.abs(sim.phone.z) < 0.85 &&
+    Math.abs(sim.x - sim.phone.x) < 0.9 &&
+    height < 1.3
+  ) {
+    sim.boost = 10
+    sim.phone.visible = false
+    gotBoost = true
+  }
+
   let crashed = false
-  for (const b of sim.blocks) {
-    b.z += step
-    if (b.z > 6) {
-      b.z -= 171
-      b.x = LANE_WIDTH * (Math.floor(rng() * 3) - 1)
+  const waveGap = Math.max(15.5, 22 - sim.distance * 0.012)
+  for (let w = 0; w < 5; w++) {
+    const base = w * 3
+    for (let s = 0; s < 3; s++) {
+      sim.blocks[base + s].z += step
     }
-    const rule = OBSTACLE_RULES[b.kind]
-    if (Math.abs(b.z) < rule.hitZ && Math.abs(sim.x - b.x) < 1.23) {
-      const clearedByJump =
-        rule.jumpClearHeight !== undefined && height >= rule.jumpClearHeight
-      const clearedBySlide = Boolean(rule.slideClears && sim.slide > 0)
-      if (!clearedByJump && !clearedBySlide) {
-        crashed = true
+    if (sim.blocks[base].z > 7) {
+      let minZ = Infinity
+      for (let k = 0; k < 5; k++) {
+        if (k !== w) minZ = Math.min(minZ, sim.blocks[k * 3].z)
+      }
+      spawnWave(sim, w, Math.min(-36, minZ - waveGap), rng)
+    }
+    for (let s = 0; s < 3; s++) {
+      const b = sim.blocks[base + s]
+      if (!b.visible) continue
+      const rule = OBSTACLE_RULES[b.kind]
+      if (Math.abs(b.z) < rule.hitZ && Math.abs(sim.x - b.x) < 1.23) {
+        const clearedByJump =
+          rule.jumpClearHeight !== undefined && height >= rule.jumpClearHeight
+        const clearedBySlide = Boolean(rule.slideClears && sim.slide > 0)
+        if (!clearedByJump && !clearedBySlide) {
+          crashed = true
+        }
       }
     }
   }
 
-  return { height, crashed, collected }
+  return { height, crashed, collected, gotBoost }
 }

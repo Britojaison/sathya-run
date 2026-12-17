@@ -113,3 +113,4 @@ h1 {
 .leaderboard li { padding: 12px; border-bottom: 1px solid #ffffff30; }
 button:disabled { opacity: .5; }
 .menu-sound { position: absolute; top: 16px; right: 16px; z-index: 6; width: auto; padding: 8px 12px; font-size: 20px; }
+.boost-pill { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #e86a24, #ffbd10); color: #1a0d02; padding: 6px 14px; border-radius: 999px; font: 900 13px system-ui; letter-spacing: .3px; box-shadow: 0 3px 12px #0006; pointer-events: none; white-space: nowrap; }

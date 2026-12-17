@@ -59,7 +59,7 @@ export function App() {
 
   const [phase, setPhase] = useState<GamePhase>('home')
   const [muted, setMuted] = useState(() => sound.isMuted())
-  const [hud, setHud] = useState({ distance: 0, coins: 0 })
+  const [hud, setHud] = useState({ distance: 0, coins: 0, boost: 0 })
   const [result, setResult] = useState<HudSnapshot>({
     distance: 0,
     coins: 0,
@@ -76,15 +76,15 @@ export function App() {
       onPhaseChange: (nextPhase, snapshot) => {
         setPhase(nextPhase)
         setResult(snapshot)
-        setHud({ distance: snapshot.distance, coins: snapshot.coins })
+        setHud({ distance: snapshot.distance, coins: snapshot.coins, boost: 0 })
         if(nextPhase==='over' && runId.current) {
           pending.current={id:runId.current,...engineRef.current?.replay()}
           setMessage('Verifying your score…')
           void submit()
         }
       },
-      onHudUpdate: (distance, coins) => {
-        setHud({ distance, coins })
+      onHudUpdate: (distance, coins, boost) => {
+        setHud({ distance, coins, boost })
       },
     })
     engineRef.current = engine
@@ -153,6 +153,12 @@ export function App() {
           {muted ? '🔇' : '🔊'}
         </button>
       </nav>
+
+      {phase === 'run' && hud.boost > 0 && (
+        <div className="boost-pill" role="status">
+          📱 1.45× SPEED BOOST · {hud.boost}s
+        </div>
+      )}
 
       <section id="home" hidden={phase !== 'home'}>
         {!player && <div className="login">

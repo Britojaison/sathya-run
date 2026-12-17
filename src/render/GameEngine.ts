@@ -9,6 +9,7 @@ import {
   type GamePhase,
   type SimState,
 } from '../sim/engine'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { group, obstacle, runner, street } from '../world/world'
 import { loadRunner } from '../world/runner'
 import { loadTrees } from '../world/trees'
@@ -25,7 +26,7 @@ export interface HudSnapshot {
 
 export interface GameCallbacks {
   onPhaseChange: (phase: GamePhase, hud: HudSnapshot) => void
-  onHudUpdate: (distance: number, coins: number) => void
+  onHudUpdate: (distance: number, coins: number, boost: number) => void
 }
 
 export class GameEngine {
@@ -41,11 +42,13 @@ export class GameEngine {
   private next: T.Group
   private coins: T.Group[]
   private blocks: T.Group[]
+  private phoneProp: T.Group
   private sim: SimState
   private phase: GamePhase = 'home'
   private stamp = 0
   private lastHudDist = -1
   private lastHudCoins = -1
+  private lastHudBoost = -1
   private callbacks: GameCallbacks
   private resizeHandler: () => void
 
@@ -126,6 +129,29 @@ export class GameEngine {
     })
     this.blocks = this.sim.blocks.map(b => obstacle(this.scene, b.kind))
 
+    this.phoneProp = group(this.scene)
+    const phoneFallback = new T.Mesh(
+      new T.BoxGeometry(0.42, 0.86, 0.08),
+      new T.MeshStandardMaterial({ color: 0xe86a24, emissive: 0x5c2205, metalness: 0.7, roughness: 0.25 })
+    )
+    this.phoneProp.add(phoneFallback)
+    const halo = new T.Mesh(
+      new T.RingGeometry(0.52, 0.62, 24),
+      new T.MeshBasicMaterial({ color: 0xffb020, side: T.DoubleSide, transparent: true, opacity: 0.8 })
+    )
+    halo.rotation.x = Math.PI / 2
+    halo.position.y = -0.58
+    this.phoneProp.add(halo)
+    new GLTFLoader()
+      .loadAsync('/assets/iphone17.glb')
+      .then(({ scene: model }) => {
+        const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3())
+        model.position.sub(center)
+        this.phoneProp.remove(phoneFallback)
+        this.phoneProp.add(model)
+      })
+      .catch(err => console.warn('iPhone model unavailable', err))
+
     this.resizeHandler = () => {
       const w = container.clientWidth
       const h = container.clientHeight
@@ -145,11 +171,13 @@ export class GameEngine {
       this.accumulator += frameDt
       let height = 0
       let collected = 0
+      let gotBoost = false
       while (this.accumulator >= 1/60 && this.phase === 'run') {
         const res = stepSim(this.sim, 1 / 60, this.rng)
         this.tick++
         height = res.height
         collected += res.collected
+        gotBoost = gotBoost || res.gotBoost
         this.accumulator -= 1 / 60
         if (res.crashed) {
           this.stop(false)
@@ -157,6 +185,7 @@ export class GameEngine {
         }
       }
       if (collected > 0) sound.playCoin()
+      if (gotBoost) sound.playBoost()
       this.syncScene(height, frameDt, pose, shadow, updateTrees, updateShops)
       this.renderer.render(this.scene, this.cam)
     })
@@ -188,13 +217,24 @@ export class GameEngine {
       const mesh = this.blocks[i]
       const state = this.sim.blocks[i]
       mesh.position.set(state.x, 0, state.z)
+      mesh.visible = state.visible
     }
 
+    this.phoneProp.visible = this.sim.phone.visible
+    this.phoneProp.position.set(
+      this.sim.phone.x,
+      1.12 + 0.12 * Math.sin(this.sim.phase * 0.45),
+      this.sim.phone.z
+    )
+    this.phoneProp.rotation.y += frameDt * 2.2
+
     const dist = Math.floor(this.sim.distance)
-    if (dist !== this.lastHudDist || this.sim.count !== this.lastHudCoins) {
+    const boostSec = Math.ceil(this.sim.boost)
+    if (dist !== this.lastHudDist || this.sim.count !== this.lastHudCoins || boostSec !== this.lastHudBoost) {
       this.lastHudDist = dist
       this.lastHudCoins = this.sim.count
-      this.callbacks.onHudUpdate(dist, this.sim.count)
+      this.lastHudBoost = boostSec
+      this.callbacks.onHudUpdate(dist, this.sim.count, boostSec)
     }
 
     updateTrees(this.sim.distance)
@@ -209,6 +249,7 @@ export class GameEngine {
     resetSim(this.sim)
     this.lastHudDist = -1
     this.lastHudCoins = -1
+    this.lastHudBoost = -1
     this.resume()
   }
 
