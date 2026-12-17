@@ -50,19 +50,22 @@ db.exec(`PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, phone TEXT UNIQUE, name TEXT);
 CREATE TABLE IF NOT EXISTS challenges (phone TEXT PRIMARY KEY, name TEXT, hash TEXT, expires INTEGER, attempts INTEGER, sent INTEGER);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, player TEXT, expires INTEGER);
-CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, player TEXT, seed INTEGER, started INTEGER, score INTEGER, finished INTEGER);
+CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, player TEXT, seed INTEGER, started INTEGER, score INTEGER, coins INTEGER DEFAULT 0, finished INTEGER);
 CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, count INTEGER, expires INTEGER);`)
+try { db.exec('ALTER TABLE runs ADD COLUMN coins INTEGER DEFAULT 0') } catch {}
 const hash = value => createHash('sha256').update(value).digest('hex')
 const token = () => randomBytes(24).toString('hex')
 const cutoff = Date.parse(process.env.CAMPAIGN_END || '2026-12-23T12:00:00+05:30')
 if (!Number.isFinite(cutoff)) throw new Error('Invalid CAMPAIGN_END')
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }) }
 function standings(player) {
-  const rows = db.prepare(`SELECT p.id, p.name, MAX(r.score) score, MIN(r.finished) achieved
-    FROM players p JOIN runs r ON r.player=p.id WHERE r.score IS NOT NULL
-    AND r.finished=(SELECT MIN(r2.finished) FROM runs r2 WHERE r2.player=p.id AND r2.score=(SELECT MAX(r3.score) FROM runs r3 WHERE r3.player=p.id))
-    GROUP BY p.id ORDER BY score DESC, achieved ASC, p.id ASC`).all()
-  return { entries: rows.slice(0,100).map((r,i) => ({ name:r.name, score:r.score, rank:i+1 })),
+  const rows = db.prepare(`SELECT p.id, p.name, r.score, COALESCE(r.coins,0) coins, r.finished achieved
+    FROM players p JOIN runs r ON r.id=(
+      SELECT r2.id FROM runs r2 WHERE r2.player=p.id AND r2.score IS NOT NULL
+      ORDER BY r2.score DESC, COALESCE(r2.coins,0) DESC, r2.finished ASC LIMIT 1
+    )
+    ORDER BY r.score DESC, coins DESC, achieved ASC, p.id ASC`).all()
+  return { entries: rows.slice(0,100).map((r,i) => ({ name:r.name, score:r.score, coins:r.coins, rank:i+1 })),
     me: rows.some(r => r.id===player) ? { rank: rows.findIndex(r=>r.id===player)+1, score:rows.find(r=>r.id===player).score } : null,
     closesAt: new Date(cutoff).toISOString(), closed: Date.now()>=cutoff }
 }
@@ -87,9 +90,9 @@ createServer(async (req,res) => {
     if(path==='/api/me' && req.method==='GET') return send(200,{ player:player?db.prepare('SELECT id,name FROM players WHERE id=?').get(player):null })
     if(path==='/api/leaderboard' && req.method==='GET') return send(200,standings(player))
     if(path==='/api/auth/register' && req.method==='POST') {
-      const phone=String(body.phone||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')
+      const phone=String(body.phone||'').replace(/\D/g,'').replace(/^(?:91|0)(?=\d{10}$)/,'')
       const name=String(body.name||'').trim()
-      if(!/^[6-9]\d{9}$/.test(phone)||name.length<2||name.length>40) fail('Enter your name and a valid 10-digit mobile number')
+      if(!/^[6-9]\d{9}$/.test(phone)||/^(\d)\1{9}$/.test(phone)||name.length<2||name.length>40) fail('Enter your name and a valid 10-digit Indian mobile number')
       const now=Date.now(), key=req.socket.remoteAddress||'unknown'
       const limit=db.prepare('SELECT * FROM limits WHERE key=?').get(key)
       if(limit?.expires>now && limit.count>=20) fail('Too many requests. Try again later',429)
@@ -149,7 +152,7 @@ createServer(async (req,res) => {
       const last=db.prepare('SELECT started FROM runs WHERE player=? ORDER BY started DESC LIMIT 1').get(player)
       if(last && Date.now()-last.started<1000) fail('Please wait before starting again',429)
       const id=token(),seed=randomInt(0,2147483647)
-      db.prepare('INSERT INTO runs VALUES (?,?,?,?,NULL,NULL)').run(id,player,seed,Date.now())
+      db.prepare('INSERT INTO runs (id,player,seed,started) VALUES (?,?,?,?)').run(id,player,seed,Date.now())
       return send(200,{id,seed})
     }
     if(path==='/api/runs/finish' && req.method==='POST') {
@@ -173,7 +176,7 @@ createServer(async (req,res) => {
       }
       if(!crashed) fail('Run has not ended')
       const score=computeScore(sim.distance,sim.count)
-      db.prepare('UPDATE runs SET score=?,finished=? WHERE id=? AND score IS NULL').run(score,Date.now(),run.id)
+      db.prepare('UPDATE runs SET score=?,coins=?,finished=? WHERE id=? AND score IS NULL').run(score,sim.count,Date.now(),run.id)
       return send(200,{score,...standings(player)})
     }
     fail('Not found',404)

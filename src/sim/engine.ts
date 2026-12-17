@@ -155,6 +155,25 @@ export function computeScore(distance: number, count: number): number {
   return Math.floor(distance) + count * 10
 }
 
+function placePhone(sim: SimState, baseZ: number, rng: () => number): void {
+  let targetZ = baseZ
+  let clearLanes: number[] = []
+  for (let attempt = 0; attempt < 3; attempt++) {
+    clearLanes = [-1, 0, 1].filter(lane => {
+      const lx = lane * LANE_WIDTH
+      return !sim.blocks.some(
+        b => b.visible && Math.abs(b.x - lx) < 0.5 && Math.abs(b.z - targetZ) < 9
+      )
+    })
+    if (clearLanes.length > 0) break
+    targetZ -= 8
+  }
+  if (clearLanes.length === 0) clearLanes = [-1, 0, 1]
+  sim.phone.x = clearLanes[Math.floor(rng() * clearLanes.length)] * LANE_WIDTH
+  sim.phone.z = targetZ
+  sim.phone.visible = true
+}
+
 function spawnWave(
   sim: SimState,
   wave: number,
@@ -199,7 +218,11 @@ function spawnWave(
     const b = sim.blocks[base + s]
     b.x = lanes[s] * LANE_WIDTH
     b.z = nextZ
-    b.visible = pickMask[s]
+    const overlapsPhone =
+      sim.phone.visible &&
+      Math.abs(b.x - sim.phone.x) < 0.5 &&
+      Math.abs(nextZ - sim.phone.z) < 9
+    b.visible = pickMask[s] && !overlapsPhone
   }
 }
 
@@ -241,9 +264,7 @@ export function stepSim(
   let gotBoost = false
   sim.phone.z += step
   if (sim.phone.z > 6) {
-    sim.phone.z -= 420 + Math.floor(rng() * 200)
-    sim.phone.x = LANE_WIDTH * (Math.floor(rng() * 3) - 1)
-    sim.phone.visible = true
+    placePhone(sim, sim.phone.z - (420 + Math.floor(rng() * 200)), rng)
   }
   if (
     sim.phone.visible &&

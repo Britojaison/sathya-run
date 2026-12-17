@@ -12,8 +12,9 @@ export function App() {
   const [phone,setPhone] = useState('')
   const [message,setMessage] = useState('')
   const [busy,setBusy] = useState(false)
-  const [board,setBoard] = useState<{entries:{rank:number;name:string;score:number}[];me:{rank:number;score:number}|null}|null>(null)
+  const [board,setBoard] = useState<{entries:{rank:number;name:string;score:number;coins?:number}[];me:{rank:number;score:number}|null}|null>(null)
   const [showBoard,setShowBoard] = useState(false)
+  const [showRules,setShowRules] = useState(false)
   const runId = useRef<string|null>(null)
   const pending = useRef<unknown>(null)
   useEffect(() => { api('/me').then(d=>setPlayer(d.player)).catch(()=>setMessage('Start the API server to sign in.')) },[])
@@ -26,12 +27,6 @@ export function App() {
       setMessage(`Verified score ${data.score} · Your rank #${data.me.rank}`)
     } catch(e) { setMessage((e as Error).message + ' — use Retry submission.'); }
   }
-  const startPractice = () => {
-    runId.current = null
-    pending.current = null
-    setMessage('')
-    engineRef.current?.startNewRun()
-  }
   const start = async () => {
     setBusy(true); setMessage('')
     try {
@@ -43,9 +38,19 @@ export function App() {
     finally { setBusy(false) }
   }
   const register = async () => {
+    const cleanName = name.trim()
+    const cleanPhone = phone.replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '')
+    if (cleanName.length < 2 || cleanName.length > 40) {
+      setMessage('Enter your name (2-40 characters)')
+      return
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone) || /^(\d)\1{9}$/.test(cleanPhone)) {
+      setMessage('Enter a valid 10-digit Indian mobile number (starts with 6-9)')
+      return
+    }
     setBusy(true); setMessage('')
     try {
-      const data = await api('/auth/register', { name: name.trim(), phone })
+      const data = await api('/auth/register', { name: cleanName, phone: cleanPhone })
       setPlayer(data.player)
       setMessage('Ready to run!')
     } catch(e) { setMessage((e as Error).message) }
@@ -161,13 +166,16 @@ export function App() {
 
       <section id="home" hidden={phase !== 'home'}>
         {!player && <div className="login">
-          <input aria-label="Name" placeholder="Your name" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/>
-          <input aria-label="Mobile number" placeholder="10-digit mobile number" inputMode="tel" value={phone} onChange={e=>setPhone(e.target.value)}/>
+          <input aria-label="Name" placeholder="Your name" maxLength={40} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/>
+          <input aria-label="Mobile number" placeholder="10-digit mobile number" inputMode="numeric" autoComplete="tel" maxLength={13} value={phone} onChange={e=>setPhone(e.target.value.replace(/[^\d+\s-]/g,''))}/>
           <button disabled={busy} onClick={register}>ENTER TO PLAY</button>
         </div>}
-        {player ? <><small>Hello, {player.name}</small><button disabled={busy} onClick={start}>PLAY NOW</button></> : <button onClick={startPractice}>PRACTICE RUN</button>}
+        {player && <><small>Hello, {player.name}</small><button disabled={busy} onClick={start}>PLAY NOW</button></>}
         <small role="status">{message}</small>
-        <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>
+        <div className="home-actions">
+          <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>
+          <button onClick={()=>setShowRules(true)}>PRIZES & RULES</button>
+        </div>
         <small>Swipe or use arrow keys to dodge, jump and slide</small>
         <small>JAYANAGAR • GRAND OPENING</small>
       </section>
@@ -180,7 +188,7 @@ export function App() {
         </strong>
         <button
           onClick={() =>
-            paused ? engineRef.current?.resume() : runId.current ? void start() : startPractice()
+            paused ? engineRef.current?.resume() : void start()
           }
         >
           {paused ? 'RESUME' : 'PLAY AGAIN'}
@@ -188,9 +196,32 @@ export function App() {
         <small role="status">{message}</small>
         {!paused && pending.current != null && <button onClick={submit}>Retry submission</button>}
         {!paused && board?.me && <strong>Your position #{board.me.rank} · Best {board.me.score}</strong>}
-        {!paused && <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>}
+        <div className="home-actions">
+          {!paused && <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>}
+          <button onClick={()=>setShowRules(true)}>PRIZES & RULES</button>
+        </div>
       </section>
-      {showBoard && <section className="leaderboard"><h1>Leaderboard</h1><small>Prize to be announced · Closes December 23, 2026, noon IST</small><ol>{board?.entries.map(entry=><li key={entry.rank}>#{entry.rank} {entry.name} — {entry.score}</li>)}</ol>{!board?.entries.length && <p>No verified scores yet.</p>}<button onClick={()=>setShowBoard(false)}>BACK</button></section>}
+      {showBoard && <section className="leaderboard"><h1>Leaderboard</h1><small>1st Rank: iPhone · Top Ranks: Exciting Gifts · Closes Dec 23, 12 PM IST</small><ol>{board?.entries.map(entry=><li key={entry.rank}>#{entry.rank} {entry.name} — {entry.score} pts{entry.coins !== undefined ? ` (${entry.coins} coins)` : ''}</li>)}</ol>{!board?.entries.length && <p>No verified scores yet.</p>}<button onClick={()=>setShowBoard(false)}>BACK</button></section>}
+      {showRules && (
+        <section className="rules-modal" role="dialog" aria-modal="true" aria-label="Prizes and Rules">
+          <h1>Prizes & Rules</h1>
+          <div className="rules-card">
+            <h2>🏆 Grand Opening Prizes</h2>
+            <ul>
+              <li><strong>1st Rank:</strong> Brand new <strong>iPhone</strong></li>
+              <li><strong>Next Top Ranks:</strong> Exciting gifts from <strong>Sathya</strong></li>
+            </ul>
+            <h2>📜 Competition Rules</h2>
+            <ul>
+              <li><strong>Venue Presence:</strong> Winner must be physically present at <strong>Sathya Showroom, Jayanagar, Bangalore</strong>; otherwise the prize passes to the next eligible rank.</li>
+              <li><strong>Tie-Breaker:</strong> In case of a tie in score, <strong>collected Sathya coins</strong> will decide the winner.</li>
+              <li><strong>Fair Play:</strong> One registration per 10-digit Indian mobile number. Runs are verified server-side.</li>
+              <li><strong>Final Decision:</strong> All decisions by <strong>Sathya Management</strong> are final and binding.</li>
+            </ul>
+          </div>
+          <button onClick={()=>setShowRules(false)}>CLOSE</button>
+        </section>
+      )}
       {phase !== 'run' && <button className="menu-sound" aria-label={muted ? 'Unmute' : 'Mute'} onClick={()=>setMuted(sound.toggleMute(true))}>{muted?'🔇':'🔊'}</button>}
     </main>
   )

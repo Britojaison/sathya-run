@@ -114,3 +114,11 @@ h1 {
 button:disabled { opacity: .5; }
 .menu-sound { position: absolute; top: 16px; right: 16px; z-index: 6; width: auto; padding: 8px 12px; font-size: 20px; }
 .boost-pill { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #e86a24, #ffbd10); color: #1a0d02; padding: 6px 14px; border-radius: 999px; font: 900 13px system-ui; letter-spacing: .3px; box-shadow: 0 3px 12px #0006; pointer-events: none; white-space: nowrap; }
+.home-actions { width: 88%; display: flex; gap: 10px; justify-content: center; }
+.home-actions button { width: 48%; font-size: clamp(13px, 2dvh, 17px); padding: 10px 12px; }
+.rules-modal { background: #071426f2; z-index: 7; padding: 20px; overflow: auto; touch-action: pan-y; justify-content: flex-start; padding-top: 28px; }
+.rules-card { width: 94%; background: #0d213d; border: 1px solid #ffc53466; border-radius: 16px; padding: 16px 18px; text-align: left; font: 500 14px/1.45 system-ui; color: #eef4ff; }
+.rules-card h2 { margin: 10px 0 6px; font: 800 16px system-ui; color: #ffda32; }
+.rules-card h2:first-child { margin-top: 0; }
+.rules-card ul { margin: 0 0 8px; padding-left: 18px; }
+.rules-card li { margin: 6px 0; }
