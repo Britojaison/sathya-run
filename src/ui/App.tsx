@@ -3,12 +3,6 @@ import { GameEngine, type HudSnapshot } from '../render/GameEngine'
 import type { GameAction, GamePhase } from '../sim/engine'
 import { sound } from '../audio/sound'
 import { api } from './api'
-import {
-  isFirebaseConfigured,
-  resetOtpRecaptcha,
-  sendPhoneOtp,
-  verifyPhoneOtp,
-} from './firebase'
 
 const VALID_ACTIONS = new Set<string>(['Left', 'Right', 'Up', 'Down', 'Escape'])
 
@@ -16,8 +10,6 @@ export function App() {
   const [player, setPlayer] = useState<{name:string}|null>(null)
   const [name,setName] = useState('')
   const [phone,setPhone] = useState('')
-  const [code,setCode] = useState('')
-  const [sent,setSent] = useState(false)
   const [message,setMessage] = useState('')
   const [busy,setBusy] = useState(false)
   const [board,setBoard] = useState<{entries:{rank:number;name:string;score:number}[];me:{rank:number;score:number}|null}|null>(null)
@@ -50,29 +42,12 @@ export function App() {
     } catch(e) { setMessage((e as Error).message) }
     finally { setBusy(false) }
   }
-  const authenticate = async () => {
+  const register = async () => {
     setBusy(true); setMessage('')
     try {
-      if (isFirebaseConfigured()) {
-        if (sent) {
-          const idToken = await verifyPhoneOtp(code)
-          const data = await api('/auth/firebase', { name: name.trim(), idToken })
-          setPlayer(data.player)
-          setMessage('Signed in. Ready to run!')
-        } else {
-          const trimmed = name.trim()
-          if (trimmed.length < 2 || trimmed.length > 40) {
-            throw new Error('Enter your name (2-40 characters)')
-          }
-          await sendPhoneOtp(phone)
-          setSent(true)
-          setMessage('OTP sent via SMS')
-        }
-      } else if(sent) {
-        const data=await api('/auth/verify',{phone,code}); setPlayer(data.player); setMessage('Signed in. Ready to run!')
-      } else {
-        const data=await api('/auth/request',{name,phone}); setSent(true); setMessage(data.developmentCode ? `Development OTP: ${data.developmentCode}` : 'Code sent')
-      }
+      const data = await api('/auth/register', { name: name.trim(), phone })
+      setPlayer(data.player)
+      setMessage('Ready to run!')
     } catch(e) { setMessage((e as Error).message) }
     finally { setBusy(false) }
   }
@@ -186,16 +161,15 @@ export function App() {
 
       <section id="home" hidden={phase !== 'home'}>
         {!player && <div className="login">
-          {!sent ? <><input aria-label="Name" placeholder="Your name" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/><input aria-label="Mobile number" placeholder="Mobile number" inputMode="tel" value={phone} onChange={e=>setPhone(e.target.value)}/></> : <input aria-label="OTP" placeholder="6 digit OTP" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(e.target.value)}/>}
-          <button disabled={busy} onClick={authenticate}>{sent?'VERIFY OTP':'SEND OTP'}</button>
-          {sent && <button disabled={busy} onClick={()=>{resetOtpRecaptcha();setSent(false);setCode('')}}>CHANGE / RESEND</button>}
-          <div id="recaptcha-container" />
+          <input aria-label="Name" placeholder="Your name" maxLength={40} value={name} onChange={e=>setName(e.target.value)}/>
+          <input aria-label="Mobile number" placeholder="10-digit mobile number" inputMode="tel" value={phone} onChange={e=>setPhone(e.target.value)}/>
+          <button disabled={busy} onClick={register}>ENTER TO PLAY</button>
         </div>}
         {player ? <><small>Hello, {player.name}</small><button disabled={busy} onClick={start}>PLAY NOW</button></> : <button onClick={startPractice}>PRACTICE RUN</button>}
         <small role="status">{message}</small>
         <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>
         <small>Swipe or use arrow keys to dodge, jump and slide</small>
-        <small>JAYANAGAR • DEVELOPMENT COMPETITION</small>
+        <small>JAYANAGAR • GRAND OPENING</small>
       </section>
 
       <section id="result" hidden={phase !== 'pause' && phase !== 'over'}>

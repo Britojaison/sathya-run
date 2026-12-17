@@ -72,10 +72,9 @@ createServer(async (req,res) => {
     const requestPath = new URL(req.url,'http://localhost').pathname
     if (req.method === 'GET' && requestPath === '/api/health') {
       db.prepare('SELECT 1').get()
-      const mode = production ? (firebaseProjectId ? 'open' : 'maintenance') : 'development'
-      return send(200, { status: 'ok', competition: mode, firebase: Boolean(firebaseProjectId) })
+      const mode = production ? (Date.now() >= cutoff ? 'closed' : 'open') : 'development'
+      return send(200, { status: 'ok', competition: mode })
     }
-    if (production && !firebaseProjectId) return send(503,{error:'Competition registration is not open yet'})
     if (!['GET','POST'].includes(req.method)) fail('Method not allowed',405)
     if (req.method==='POST' && req.headers['content-type']?.split(';')[0]!=='application/json') fail('JSON required',415)
     let raw=''
@@ -87,6 +86,22 @@ createServer(async (req,res) => {
     const player=session?.player
     if(path==='/api/me' && req.method==='GET') return send(200,{ player:player?db.prepare('SELECT id,name FROM players WHERE id=?').get(player):null })
     if(path==='/api/leaderboard' && req.method==='GET') return send(200,standings(player))
+    if(path==='/api/auth/register' && req.method==='POST') {
+      const phone=String(body.phone||'').replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'')
+      const name=String(body.name||'').trim()
+      if(!/^[6-9]\d{9}$/.test(phone)||name.length<2||name.length>40) fail('Enter your name and a valid 10-digit mobile number')
+      const now=Date.now(), key=req.socket.remoteAddress||'unknown'
+      const limit=db.prepare('SELECT * FROM limits WHERE key=?').get(key)
+      if(limit?.expires>now && limit.count>=20) fail('Too many requests. Try again later',429)
+      db.prepare('INSERT OR REPLACE INTO limits VALUES (?,?,?)').run(key,limit?.expires>now?limit.count+1:1,limit?.expires>now?limit.expires:now+3600000)
+      let p=db.prepare('SELECT * FROM players WHERE phone=?').get(phone)
+      if(!p) { p={id:token(),name}; db.prepare('INSERT INTO players VALUES (?,?,?)').run(p.id,phone,p.name) }
+      else if(p.name!==name) { db.prepare('UPDATE players SET name=? WHERE id=?').run(name,p.id); p.name=name }
+      const secret=token()
+      db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(hash(secret),p.id,now+7*86400000)
+      res.setHeader('Set-Cookie',`sathya_session=${secret}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${production?'; Secure':''}`)
+      return send(200,{player:{id:p.id,name:p.name}})
+    }
     if(path==='/api/auth/firebase' && req.method==='POST') {
       const name=String(body.name||'').trim()
       if(name.length<2||name.length>40) fail('Enter your name (2-40 characters)')
