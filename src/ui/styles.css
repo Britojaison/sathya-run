@@ -51,7 +51,7 @@ section {
 }
 
 #home {
-  background: linear-gradient(transparent 62%, #06172b 80%), url('/concepts/home.webp') center top/100% 100%;
+  background: linear-gradient(transparent 62%, #06172b 80%), url('/concepts/home.webp') center top / cover no-repeat;
   justify-content: end;
   padding-bottom: 4dvh;
   gap: 1.5dvh;
