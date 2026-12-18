@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import posterUrl from '../../concepts/rank-story.webp'
 
 const handle = (import.meta.env.VITE_INSTAGRAM_HANDLE || 'sathya.karnataka').replace(/^@/, '').trim()
 const account = handle ? `@${handle}` : 'Sathya Karnataka'
@@ -21,54 +22,45 @@ export function ScoreShare({ rank }: { rank: number }) {
     const canvas = document.createElement('canvas')
     canvas.width = 1080; canvas.height = 1920
     const ctx = canvas.getContext('2d')!
-    const gradient = ctx.createLinearGradient(0, 0, 1080, 1920)
-    gradient.addColorStop(0, '#d91925'); gradient.addColorStop(.48, '#43152d'); gradient.addColorStop(1, '#06172b')
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1080, 1920)
-    ctx.strokeStyle = '#ffffff15'; ctx.lineWidth = 2
-    for (let x = -1000; x < 1600; x += 130) {
-      ctx.beginPath(); ctx.moveTo(x, 1920); ctx.lineTo(540 + x * .12, 950); ctx.stroke()
+    const poster = new Image()
+    poster.onerror = () => {
+      if (!cancelled) setStatus('The story image could not load. Please try again after your next run.')
     }
-    ctx.textAlign = 'center'
-    const text = (value: string, y: number, size: number, color = '#ffffff') => {
-      ctx.fillStyle = color; ctx.font = `900 ${size}px system-ui`; ctx.fillText(value, 540, y, 940)
+    poster.onload = () => {
+      if (cancelled) return
+      ctx.drawImage(poster, 0, 0, canvas.width, canvas.height)
+      ctx.textAlign = 'center'
+      ctx.save()
+      ctx.translate(533, 1250)
+      ctx.rotate(-0.046)
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '800 43px system-ui'
+      ctx.fillText('MY LEADERBOARD RANK', 0, -80)
+      const label = '#' + rank.toLocaleString('en-IN')
+      ctx.font = '900 170px system-ui'
+      const size = Math.min(170, Math.floor(170 * 690 / ctx.measureText(label).width))
+      ctx.font = '900 ' + size + 'px system-ui'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = '#ffdf53'
+      ctx.fillText(label, 0, 35)
+      ctx.restore()
+      ctx.fillStyle = '#fff'
+      ctx.font = '800 45px system-ui'
+      ctx.fillText('Run & win prizes', 540, 1630)
+      ctx.fillStyle = '#ffe266'
+      ctx.font = '900 68px system-ui'
+      ctx.fillText('sathya.run', 540, 1712)
+
+      canvas.toBlob(blob => {
+        if (cancelled) return
+        if (!blob) { setStatus('Could not prepare the story image.'); return }
+        const next = new File([blob], `sathya-rank-${rank}.png`, { type: 'image/png' })
+        url = URL.createObjectURL(next)
+        setFile(next)
+        setPreview(url)
+      }, 'image/png')
     }
-    const loadImage = (src: string) => new Promise<HTMLImageElement | null>(resolve => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => resolve(null)
-      img.src = src
-    })
-    void Promise.all([loadImage('/assets/store.jpg'), loadImage('/assets/logo.png')]).then(([store, logo]) => {
-    if (cancelled) return
-    if (store) {
-      ctx.save(); ctx.beginPath(); ctx.roundRect(48, 110, 984, 650, 40); ctx.clip()
-      const scale = Math.max(984/store.width,650/store.height)
-      ctx.drawImage(store,540-store.width*scale/2,110+(650-store.height*scale)/2,store.width*scale,store.height*scale)
-      const shade=ctx.createLinearGradient(0,110,0,760)
-      shade.addColorStop(0,'#03142855'); shade.addColorStop(1,'#071426')
-      ctx.fillStyle=shade; ctx.fillRect(48,110,984,650); ctx.restore()
-    }
-    if (logo) ctx.drawImage(logo,390,160,300,300*logo.height/logo.width)
-    else text('SATHYA',300,100)
-    text('JAYANAGAR RUN',440,42,'#ffe55c')
-    text('RUN & WIN',565,108)
-    text('EXCITING PRIZES',655,76,'#ffe55c')
-    ctx.fillStyle='#08172f'; ctx.beginPath(); ctx.roundRect(80,750,920,550,44); ctx.fill()
-    ctx.strokeStyle='#ffd943'; ctx.lineWidth=3; ctx.stroke()
-    text('MY LEADERBOARD RANK',840,34,'#ffffffaa')
-    text(`#${rank.toLocaleString('en-IN')}`,1050,190,'#ffe55c')
-    text('SATHYA RUN',1140,34)
-    text('Rank at the time of this run',1230,28,'#ffffffaa')
-    text('THINK YOU CAN BEAT ME?',1390,43)
-    ctx.fillStyle='#ffe55c'; ctx.beginPath(); ctx.roundRect(180,1440,720,125,62); ctx.fill()
-    text('PLAY AT SATHYA.RUN',1520,48,'#071426')
-    canvas.toBlob(blob => {
-      if (cancelled || !blob) return
-      const next = new File([blob], `sathya-rank-${rank}.png`, { type: 'image/png' })
-      url = URL.createObjectURL(next)
-      setFile(next); setPreview(url)
-    }, 'image/png')
-    })
+    poster.src = posterUrl
     return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
   }, [rank])
 
@@ -88,7 +80,7 @@ export function ScoreShare({ rank }: { rank: number }) {
     } finally { setSharing(false) }
   }
   return <div className="score-share" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
-    <h2>Share your rank</h2>
+    <h2>Your rank story</h2>
     {preview && <img src={preview} alt={`Sathya Run story card showing leaderboard rank ${rank}`} />}
     <div className="share-actions">
       <button disabled={!file || sharing} onClick={share}>SHARE STORY</button>
@@ -99,7 +91,7 @@ export function ScoreShare({ rank }: { rank: number }) {
       }}>COPY CAPTION</button>
       {handle && <a href={`https://www.instagram.com/${encodeURIComponent(handle)}/`} target="_blank" rel="noopener noreferrer">OPEN INSTAGRAM PAGE</a>}
     </div>
-    <small>Tap Share story, then choose Instagram / Stories if available. Add an @sathya.karnataka mention and follow the page. Your device controls which sharing apps appear.</small>
+    <small>Choose Instagram Stories, then mention and follow {account} to qualify.</small>
     <small role="status" aria-live="polite">{status}</small>
   </div>
 }
