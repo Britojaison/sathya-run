@@ -201,7 +201,7 @@ export function App() {
           <button onClick={()=>setShowRules(true)}>PRIZES & RULES</button>
         </div>
       </section>
-      {showBoard && <section className="leaderboard"><h1>Leaderboard</h1><small>1st Rank: iPhone · Top Ranks: Exciting Gifts · Closes Dec 23, 12 PM IST</small><ol>{board?.entries.map(entry=><li key={entry.rank}>#{entry.rank} {entry.name} — {entry.score} pts{entry.coins !== undefined ? ` (${entry.coins} coins)` : ''}</li>)}</ol>{!board?.entries.length && <p>No verified scores yet.</p>}<button onClick={()=>setShowBoard(false)}>BACK</button></section>}
+      {showBoard && <section className="leaderboard"><h1>Leaderboard</h1><small>1st Rank: iPhone · Top Ranks: Exciting Gifts · Prizes announced in January</small><ol>{board?.entries.map(entry=><li key={entry.rank}>#{entry.rank} {entry.name} — {entry.score} pts{entry.coins !== undefined ? ` (${entry.coins} coins)` : ''}</li>)}</ol>{!board?.entries.length && <p>No verified scores yet.</p>}<button onClick={()=>setShowBoard(false)}>BACK</button></section>}
       {showRules && (
         <section className="rules-modal" role="dialog" aria-modal="true" aria-label="Prizes and Rules">
           <h1>Prizes & Rules</h1>
@@ -210,6 +210,7 @@ export function App() {
             <ul>
               <li><strong>1st Rank:</strong> Brand new <strong>iPhone</strong></li>
               <li><strong>Next Top Ranks:</strong> Exciting gifts from <strong>Sathya</strong></li>
+              <li><strong>Announcement:</strong> Winners &amp; prizes will be announced in <strong>January</strong>.</li>
             </ul>
             <h2>📜 Competition Rules</h2>
             <ul>
