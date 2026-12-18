@@ -13,8 +13,9 @@ export function App() {
   const [phone,setPhone] = useState('')
   const [message,setMessage] = useState('')
   const [busy,setBusy] = useState(false)
-  const [shareRank,setShareRank] = useState<number | null>(null)
-  const [board,setBoard] = useState<{entries:{rank:number;name:string;score:number;coins?:number}[];me:{rank:number;score:number}|null}|null>(null)
+  const [shareResult,setShareResult] = useState<{rank:number; score:number; date:string} | null>(null)
+  const finishedAt = useRef(0)
+  const [board,setBoard] = useState<{entries:{rank:number;name:string;score:number;coins?:number}[];me:{rank:number;name?:string;score:number;coins?:number}|null}|null>(null)
   const [showBoard,setShowBoard] = useState(false)
   const [showRules,setShowRules] = useState(false)
   const runId = useRef<string|null>(null)
@@ -25,7 +26,12 @@ export function App() {
     try {
       const data=await api('/runs/finish',pending.current)
       setBoard(data)
-      setShareRank(data.me?.rank ?? null)
+      if (data.me?.rank) {
+        const date = new Intl.DateTimeFormat('en-IN', {
+          day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata',
+        }).format(finishedAt.current)
+        setShareResult({ rank: data.me.rank, score: data.score, date })
+      }
       pending.current=null
       setMessage(`Verified score ${data.score} · Your rank #${data.me.rank}`)
     } catch(e) { setMessage((e as Error).message + ' — use Retry submission.'); }
@@ -35,7 +41,7 @@ export function App() {
     try {
       if(pending.current) throw new Error('Retry your previous score submission first')
       const run=await api('/runs/start',{})
-      setShareRank(null)
+      setShareResult(null)
       runId.current=run.id
       engineRef.current?.startNewRun(run.seed)
     } catch(e) { setMessage((e as Error).message) }
@@ -86,6 +92,7 @@ export function App() {
         setResult(snapshot)
         setHud({ distance: snapshot.distance, coins: snapshot.coins, boost: 0 })
         if(nextPhase==='over' && runId.current) {
+          finishedAt.current = Date.now()
           pending.current={id:runId.current,...engineRef.current?.replay()}
           setMessage('Verifying your score…')
           void submit()
@@ -200,13 +207,35 @@ export function App() {
         <small role="status">{message}</small>
         {!paused && pending.current != null && <button onClick={submit}>Retry submission</button>}
         {!paused && board?.me && <strong>Your position #{board.me.rank} · Best {board.me.score}</strong>}
-        {phase === 'over' && (shareRank !== null ? <ScoreShare rank={shareRank} /> : <small>Your rank card will be ready after score verification.</small>)}
+        {phase === 'over' && (shareResult ? <ScoreShare {...shareResult} /> : <small>Your rank card will be ready after score verification.</small>)}
         <div className="home-actions">
           {!paused && <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>}
           <button onClick={()=>setShowRules(true)}>PRIZES & RULES</button>
         </div>
       </section>
-      {showBoard && <section className="leaderboard"><h1>Leaderboard</h1><small>1st Rank: iPhone · Top Ranks: Exciting Gifts · Prizes announced in January</small><ol>{board?.entries.map(entry=><li key={entry.rank}>#{entry.rank} {entry.name} — {entry.score} pts{entry.coins !== undefined ? ` (${entry.coins} coins)` : ''}</li>)}</ol>{!board?.entries.length && <p>No verified scores yet.</p>}<button onClick={()=>setShowBoard(false)}>BACK</button></section>}
+      {showBoard && (
+        <section className="leaderboard">
+          <h1>Leaderboard</h1>
+          <small>1st Rank: iPhone · Top Ranks: Exciting Gifts · Prizes announced in January</small>
+          <ol>
+            {board?.entries.map(entry => {
+              const isMe = board.me?.rank === entry.rank
+              return (
+                <li key={entry.rank} className={isMe ? 'me-row' : undefined}>
+                  #{entry.rank} {entry.name}{isMe ? ' (You)' : ''} — {entry.score} pts{entry.coins !== undefined ? ` (${entry.coins} coins)` : ''}
+                </li>
+              )
+            })}
+          </ol>
+          {!board?.entries.length && <p>No verified scores yet.</p>}
+          {board?.me && (
+            <div className="leaderboard-me">
+              Your Rank: #{board.me.rank} {board.me.name ?? player?.name ?? ''} — {board.me.score} pts{board.me.coins !== undefined ? ` (${board.me.coins} coins)` : ''}
+            </div>
+          )}
+          <button onClick={()=>setShowBoard(false)}>BACK</button>
+        </section>
+      )}
       {showRules && (
         <section className="rules-modal" role="dialog" aria-modal="true" aria-label="Prizes and Rules">
           <h1>Prizes & Rules</h1>

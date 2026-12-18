@@ -108,9 +108,11 @@ h1 {
 .login { width: 90%; display: grid; gap: 10px; justify-items: center; }
 .login input { width: 90%; padding: 12px; border-radius: 10px; border: 1px solid #ffd234; font: 16px system-ui; }
 .login button, #home > button { font-size: 18px; padding: 10px; }
-.leaderboard { background: #071426; z-index: 5; padding: 20px; overflow: auto; touch-action: pan-y; }
-.leaderboard ol { padding: 0; list-style: none; overflow: auto; width: 100%; }
+.leaderboard { background: #071426; z-index: 5; padding: 20px; overflow: hidden; justify-content: flex-start; }
+.leaderboard ol { padding: 0; margin: 4px 0; list-style: none; overflow-y: auto; flex: 1; width: 100%; touch-action: pan-y; }
 .leaderboard li { padding: 12px; border-bottom: 1px solid #ffffff30; }
+.leaderboard li.me-row { background: #ffc5342e; border: 1px solid #ffda32; border-radius: 10px; color: #ffea85; font-weight: 900; }
+.leaderboard-me { width: 100%; background: #0f294d; border: 2px solid #ffda32; border-radius: 12px; padding: 10px 14px; font: 800 15px system-ui; color: #ffea85; flex-shrink: 0; }
 button:disabled { opacity: .5; }
 .menu-sound { position: absolute; top: 16px; right: 16px; z-index: 6; width: auto; padding: 8px 12px; font-size: 20px; }
 .boost-pill { position: absolute; top: 12%; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, #e86a24, #ffbd10); color: #1a0d02; padding: 6px 14px; border-radius: 999px; font: 900 13px system-ui; letter-spacing: .3px; box-shadow: 0 3px 12px #0006; pointer-events: none; white-space: nowrap; }
@@ -132,3 +134,5 @@ button:disabled { opacity: .5; }
 .share-actions button:first-child { color: #261701; background: #ffdb4e; padding: 13px 6px; font-weight: 900; }
 .score-share small { grid-column: 1/-1; color: #d6e3f3; line-height: 1.45; }
 .score-share small:empty { display: none; }
+.score-share .prize-requirement { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border-left: 3px solid #ffdb4e; background: #ffffff09; color: white; font-size: 14px; line-height: 1.45; }
+.prize-requirement strong:first-child { color: #ffdb4e; }

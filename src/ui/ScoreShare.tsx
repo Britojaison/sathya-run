@@ -5,10 +5,10 @@ const handle = (import.meta.env.VITE_INSTAGRAM_HANDLE || 'sathya.karnataka').rep
 const account = handle ? `@${handle}` : 'Sathya Karnataka'
 
 export function SocialEligibility() {
-  return <>To be eligible for prizes, post your game rank card as an Instagram Story, tag {account} using an Instagram mention, and follow the {account} page. Sathya will check these requirements before awarding prizes. Sharing or downloading a card alone does not confirm eligibility.</>
+  return <><strong>Required for prize eligibility</strong> — You must post your rank card to your Instagram Story, tag <strong>{account}</strong> in that story and follow the account.</>
 }
 
-export function ScoreShare({ rank }: { rank: number }) {
+export function ScoreShare({ rank, score, date }: { rank: number; score: number; date: string }) {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   const [status, setStatus] = useState('')
@@ -42,7 +42,10 @@ export function ScoreShare({ rank }: { rank: number }) {
       ctx.font = '900 ' + size + 'px system-ui'
       ctx.textBaseline = 'middle'
       ctx.fillStyle = '#ffdf53'
-      ctx.fillText(label, 0, 35)
+      ctx.fillText(label, 0, 18)
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '700 36px system-ui'
+      ctx.fillText(`${score.toLocaleString('en-IN')} points   ·   ${date}`, 0, 134, 690)
       ctx.restore()
       ctx.fillStyle = '#fff'
       ctx.font = '800 45px system-ui'
@@ -62,7 +65,7 @@ export function ScoreShare({ rank }: { rank: number }) {
     }
     poster.src = posterUrl
     return () => { cancelled = true; if (url) URL.revokeObjectURL(url) }
-  }, [rank])
+  }, [rank, score, date])
 
   const share = async () => {
     if (!file) return
@@ -81,7 +84,7 @@ export function ScoreShare({ rank }: { rank: number }) {
   }
   return <div className="score-share" onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
     <h2>Your rank story</h2>
-    {preview && <img src={preview} alt={`Sathya Run story card showing leaderboard rank ${rank}`} />}
+    {preview && <img src={preview} alt={`Sathya Run rank #${rank}, ${score} points on ${date}`} />}
     <div className="share-actions">
       <button disabled={!file || sharing} onClick={share}>SHARE STORY</button>
       {fallback && preview && <a href={preview} download={`sathya-rank-${rank}.png`}>SAVE STORY IMAGE</a>}
@@ -91,7 +94,7 @@ export function ScoreShare({ rank }: { rank: number }) {
       }}>COPY CAPTION</button>
       {handle && <a href={`https://www.instagram.com/${encodeURIComponent(handle)}/`} target="_blank" rel="noopener noreferrer">OPEN INSTAGRAM PAGE</a>}
     </div>
-    <small>Choose Instagram Stories, then mention and follow {account} to qualify.</small>
+    <p className="prize-requirement"><SocialEligibility /></p>
     <small role="status" aria-live="polite">{status}</small>
   </div>
 }

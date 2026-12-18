@@ -70,8 +70,9 @@ function standings(player) {
       ORDER BY r2.score DESC, COALESCE(r2.coins,0) DESC, r2.finished ASC LIMIT 1
     )
     ORDER BY r.score DESC, coins DESC, achieved ASC, p.id ASC`).all()
+  const meIndex = rows.findIndex(r => r.id === player)
   return { entries: rows.slice(0,100).map((r,i) => ({ name:r.name, score:r.score, coins:r.coins, rank:i+1 })),
-    me: rows.some(r => r.id===player) ? { rank: rows.findIndex(r=>r.id===player)+1, score:rows.find(r=>r.id===player).score } : null,
+    me: meIndex >= 0 ? { rank: meIndex + 1, name: rows[meIndex].name, score: rows[meIndex].score, coins: rows[meIndex].coins } : null,
     closesAt: new Date(cutoff).toISOString(), closed: Date.now()>=cutoff }
 }
 createServer(async (req,res) => {
