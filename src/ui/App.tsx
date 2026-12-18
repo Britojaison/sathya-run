@@ -3,6 +3,7 @@ import { GameEngine, type HudSnapshot } from '../render/GameEngine'
 import type { GameAction, GamePhase } from '../sim/engine'
 import { sound } from '../audio/sound'
 import { api } from './api'
+import { ScoreShare, SocialEligibility } from './ScoreShare'
 
 const VALID_ACTIONS = new Set<string>(['Left', 'Right', 'Up', 'Down', 'Escape'])
 
@@ -12,6 +13,7 @@ export function App() {
   const [phone,setPhone] = useState('')
   const [message,setMessage] = useState('')
   const [busy,setBusy] = useState(false)
+  const [shareRank,setShareRank] = useState<number | null>(null)
   const [board,setBoard] = useState<{entries:{rank:number;name:string;score:number;coins?:number}[];me:{rank:number;score:number}|null}|null>(null)
   const [showBoard,setShowBoard] = useState(false)
   const [showRules,setShowRules] = useState(false)
@@ -23,6 +25,7 @@ export function App() {
     try {
       const data=await api('/runs/finish',pending.current)
       setBoard(data)
+      setShareRank(data.me?.rank ?? null)
       pending.current=null
       setMessage(`Verified score ${data.score} · Your rank #${data.me.rank}`)
     } catch(e) { setMessage((e as Error).message + ' — use Retry submission.'); }
@@ -32,6 +35,7 @@ export function App() {
     try {
       if(pending.current) throw new Error('Retry your previous score submission first')
       const run=await api('/runs/start',{})
+      setShareRank(null)
       runId.current=run.id
       engineRef.current?.startNewRun(run.seed)
     } catch(e) { setMessage((e as Error).message) }
@@ -196,6 +200,7 @@ export function App() {
         <small role="status">{message}</small>
         {!paused && pending.current != null && <button onClick={submit}>Retry submission</button>}
         {!paused && board?.me && <strong>Your position #{board.me.rank} · Best {board.me.score}</strong>}
+        {phase === 'over' && (shareRank !== null ? <ScoreShare rank={shareRank} /> : <small>Your rank card will be ready after score verification.</small>)}
         <div className="home-actions">
           {!paused && <button onClick={()=>{setShowBoard(true);api('/leaderboard').then(setBoard).catch(e=>setMessage(e.message))}}>LEADERBOARD</button>}
           <button onClick={()=>setShowRules(true)}>PRIZES & RULES</button>
@@ -214,6 +219,7 @@ export function App() {
             </ul>
             <h2>📜 Competition Rules</h2>
             <ul>
+              <li><strong>Instagram Eligibility:</strong> <SocialEligibility /></li>
               <li><strong>Venue Presence:</strong> Winner must be physically present at <strong>Sathya Showroom, Jayanagar, Bangalore</strong>; otherwise the prize passes to the next eligible rank.</li>
               <li><strong>Tie-Breaker:</strong> In case of a tie in score, <strong>collected Sathya coins</strong> will decide the winner.</li>
               <li><strong>Fair Play:</strong> One registration per 10-digit Indian mobile number. Runs are verified server-side.</li>

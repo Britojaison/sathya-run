@@ -122,3 +122,10 @@ button:disabled { opacity: .5; }
 .rules-card h2:first-child { margin-top: 0; }
 .rules-card ul { margin: 0 0 8px; padding-left: 18px; }
 .rules-card li { margin: 6px 0; }
+#result { overflow-y: auto; justify-content: flex-start; padding: 76px 14px 32px; touch-action: pan-y; }
+#result > * { flex-shrink: 0; }
+.score-share { width: 94%; padding: 16px; background: #0d213ded; border: 1px solid #ffc53466; border-radius: 18px; display: grid; gap: 12px; }
+.score-share h2 { margin: 0; font-size: 20px; color: #ffda32; }
+.score-share img { width: 108px; height: 192px; border-radius: 10px; justify-self: center; }
+.share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.share-actions button, .share-actions a { width: 100%; font: 800 12px system-ui; padding: 12px 8px; border: 1px solid #ffda32; border-radius: 12px; background: #ffda32; color: #241000; text-decoration: none; box-shadow: none; display: grid; place-items: center; }
