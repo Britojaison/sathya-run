@@ -139,7 +139,8 @@ export function resetSim(sim: SimState): void {
 export function applySimAction(sim: SimState, action: GameAction): void {
   if (action === 'Left' || action === 'Right') {
     sim.lane = clamp(sim.lane + (action === 'Left' ? -1 : 1), -1, 1)
-  } else if (action === 'Up' && !sim.jump && !sim.slide) {
+  } else if (action === 'Up' && !sim.jump) {
+    sim.slide = 0
     sim.jump = JUMP_DURATION
   } else if (action === 'Down' && !sim.slide) {
     sim.jump = 0
